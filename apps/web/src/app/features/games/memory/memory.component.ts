@@ -70,7 +70,7 @@ import { CardFlipComponent } from '../../../shared/components/card-flip/card-fli
       }
     } @else {
       <div class="panel"><h2>🃏 Memoria Social</h2>
-        <p>Parejas idénticas… y una carta impostora casi igual.</p>
+        <p>Encuentra parejas idénticas; la carta impostora tiene detalles visuales distintos.</p>
       </div>
       @if (isHost()) { <button (click)="ws.send('memory:start')">Repartir cartas</button> }
     }

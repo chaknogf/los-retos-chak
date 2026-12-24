@@ -1,7 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import type { CardFace } from '../../types';
 
-/** Carta 3D con reverso y frente; el detalle del impostor es deliberadamente sutil. */
+/** Carta 3D con frente alternativo para la impostora; el diseño nunca revela el rol con texto. */
 @Component({
   selector: 'app-card-flip',
   standalone: true,

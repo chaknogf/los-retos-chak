@@ -43,7 +43,7 @@ Verificaciones:
 
 ```bash
 pnpm typecheck      # tsc --noEmit del servidor
-  pnpm test           # 12 suites de aceptación con 6+ clientes concurrentes
+  pnpm test           # 13 pruebas de aceptación; incluye 6+ clientes concurrentes
 pnpm build          # build de producción de Angular
 ```
 
@@ -63,7 +63,7 @@ Eventos principales:
 | `redgreen:start`, `redgreen:moved` | |
 | `memory:start`, `memory:peek`, `memory:pick` | |
 
-Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.json`, `chistes.json`, `adivinanzas.json`, `trivia.json` (36 preguntas de ciencia, geografía, historia, arte y deportes), `pandora.json` y `memory_cards.json` (variantes normales y sutiles del impostor).
+Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.json`, `chistes.json`, `adivinanzas.json`, `trivia.json` (36 preguntas de ciencia, geografía, historia, arte y deportes), `pandora.json` y `memory_cards.json` (parejas normales y diseños impostores con cambios visibles de icono, color y patrón).
 
 ## Despliegue de Fly.io usando GitHub (recomendado)
 
