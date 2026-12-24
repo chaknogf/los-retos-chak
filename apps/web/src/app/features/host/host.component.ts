@@ -124,16 +124,19 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
               <p><strong>Cómo se premia:</strong> {{ guide(mode).reward }}</p>
               <p><strong>Qué se pierde:</strong> {{ guide(mode).loss }}</p>
               @if (reading()) {
-                <p class="reading" aria-live="polite">🔊 Chak está leyendo las instrucciones…</p>
+                <p class="reading" aria-live="polite">
+                  🔊 Chak está leyendo{{ voiceName() ? ' con ' + voiceName() : '' }}…
+                </p>
               } @else if (voiceUnavailable()) {
                 <p class="voice-error" role="status">No se pudo reproducir la voz. Las instrucciones están visibles arriba.</p>
                 <div class="grid">
                   <button class="alt" (click)="readAndStart(mode)">🔊 Intentar leer otra vez</button>
-                  <button class="hot" (click)="startPending(mode)">Empezar sin voz</button>
+                  <button class="hot" (click)="startPending(mode)">Empezar</button>
                 </div>
               } @else {
                 <button class="hot" (click)="readAndStart(mode)">🔊 Leer instrucciones y empezar</button>
               }
+              <button class="alt skip" (click)="startPending(mode)">⏭ Omitir instrucciones y empezar</button>
               <button class="alt" (click)="cancelMode()">Cancelar y volver</button>
             </section>
           }
@@ -216,6 +219,7 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     .intro-card .reading{text-align:center;color:#38f2d2;font-weight:900}
     .intro-card .voice-error{color:#ffd166}
     .intro-card>button{margin-top:8px}
+    .intro-card .skip{border:1px solid #ffffff30;color:#f6efff}
     .rules{border:1px solid #a855f7;font-size:.9rem;display:flex;flex-direction:column;gap:4px}
     .mult{background:var(--sun);color:#1b0b2e;font-weight:900;border-radius:14px;padding:8px}
     .score{text-align:left} .score h3{margin:0 0 8px}
@@ -237,6 +241,7 @@ export class HostComponent implements OnDestroy {
   introMode = computed(() => this.ws.state()?.pendingMode ?? null);
   reading = signal(false);
   voiceUnavailable = signal(false);
+  voiceName = signal('');
   private lastPhase = '';
   private speakToken = 0;
 
@@ -272,6 +277,25 @@ export class HostComponent implements OnDestroy {
   }
   guide(mode: GameMode) { return ROUND_GUIDES[mode]; }
   modeLabel(mode: GameMode) { return MODES.find(m => m.id === mode)?.label ?? mode; }
+  private preferredSpanishVoice(): SpeechSynthesisVoice | undefined {
+    const voices = window.speechSynthesis.getVoices()
+      .filter(voice => /^es([_-]|$)/i.test(voice.lang));
+    const localeRank = (lang: string) => {
+      const normalized = lang.toLowerCase().replace('_', '-');
+      if (normalized.startsWith('es-mx')) return 5;
+      if (normalized.startsWith('es-419')) return 4;
+      if (normalized.startsWith('es-us')) return 3;
+      if (normalized.startsWith('es-es')) return 2;
+      return 1;
+    };
+    const qualityRank = (name: string) =>
+      /natural|neural|premium|enhanced/i.test(name) ? 10 : 0;
+    return voices.sort((a, b) =>
+      qualityRank(b.name) - qualityRank(a.name) ||
+      localeRank(b.lang) - localeRank(a.lang) ||
+      Number(b.default) - Number(a.default),
+    )[0];
+  }
   readAndStart(mode: GameMode) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
       this.voiceUnavailable.set(true);
@@ -283,10 +307,14 @@ export class HostComponent implements OnDestroy {
     window.speechSynthesis.cancel();
     const guide = ROUND_GUIDES[mode];
     const utterance = new SpeechSynthesisUtterance(
-      `${this.modeLabel(mode)}. Cómo se juega. ${guide.how} Cómo se premia. ${guide.reward} Qué se pierde. ${guide.loss}`,
+      `¡Va, equipo! Empezamos ${this.modeLabel(mode)}. ${guide.voice} ¡Listos? ¡Vamos!`,
     );
-    utterance.lang = 'es-MX';
-    utterance.rate = 0.94;
+    const voice = this.preferredSpanishVoice();
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang ?? 'es-MX';
+    utterance.rate = 0.9;
+    utterance.pitch = 1.02;
+    utterance.volume = 1;
     utterance.onend = () => {
       if (token === this.speakToken) this.startPending(mode);
     };
@@ -297,12 +325,15 @@ export class HostComponent implements OnDestroy {
     };
     this.reading.set(true);
     this.voiceUnavailable.set(false);
+    this.voiceName.set(voice?.name ?? '');
     window.speechSynthesis.speak(utterance);
   }
   startPending(mode: GameMode) {
     this.speakToken++;
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
     this.reading.set(false);
     this.voiceUnavailable.set(false);
+    this.voiceName.set('');
     this.ws.send('host:start_mode', { mode });
   }
   cancelMode() {
