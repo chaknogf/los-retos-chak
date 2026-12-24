@@ -1,0 +1,12 @@
+{
+  "name": "los-retos-chak",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "dev:server": "pnpm --dir apps/server dev",
+    "dev:web": "pnpm --dir apps/web start",
+    "build": "pnpm --dir apps/web build",
+    "typecheck": "pnpm --dir apps/server typecheck",
+    "test": "pnpm --dir apps/server test"
+  }
+}

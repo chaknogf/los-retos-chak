@@ -1,0 +1,10 @@
+[
+  { "id": "pr01", "text": "+1 punto", "points": 1, "effect": null },
+  { "id": "pr02", "text": "+2 puntos", "points": 2, "effect": null },
+  { "id": "pr03", "text": "Escudo: inmunidad en la próxima papa caliente", "points": 0, "effect": "shield" },
+  { "id": "pr04", "text": "Roba 1 punto a quien tenga más", "points": 0, "effect": "steal" },
+  { "id": "pr05", "text": "Premio grupal: todos suman +1", "points": 0, "effect": "group" },
+  { "id": "pr06", "text": "Elige la próxima canción o el próximo reto", "points": 0, "effect": "choose" },
+  { "id": "pr07", "text": "Pasa automáticamente el siguiente turno de Memoria", "points": 0, "effect": "skip" },
+  { "id": "pr08", "text": "+3 puntos pero el anfitrión decide si los conservas", "points": 3, "effect": "hostPrize" }
+]

@@ -1,0 +1,10 @@
+[
+  { "id": "pd01", "text": "El primero y el último de la tabla intercambian puntos", "effect": "swap", "rule": "Intercambio de puntos" },
+  { "id": "pd02", "text": "La siguiente ronda vale doble para todos", "effect": "double", "rule": "Multiplicador x2" },
+  { "id": "pd03", "text": "Silencio absoluto hasta que empiece el próximo juego: quien hable pierde 1 punto", "effect": "silence", "rule": "Silencio absoluto" },
+  { "id": "pd04", "text": "Votación relámpago: el grupo elige a quién se le da +1 punto", "effect": "vote", "rule": "Votación relámpago" },
+  { "id": "pd05", "text": "Todos intercambian su asiento y el orden de la papa se invierte", "effect": "reverse", "rule": "Orden invertido" },
+  { "id": "pd06", "text": "El que va último en la tabla elige una penitencia para el primero", "effect": "decree", "rule": "Decreto del último" },
+  { "id": "pd07", "text": "Escudos activados: quien tenga escudo sobrevive a la próxima eliminación", "effect": "shields", "rule": "Lluvia de escudos" },
+  { "id": "pd08", "text": "Mitad de puntos: todos guardan la mitad de su marcador (redondeo hacia abajo)", "effect": "halve", "rule": "Mitad de puntos" }
+]

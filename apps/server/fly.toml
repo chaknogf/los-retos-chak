@@ -1,0 +1,21 @@
+app = "los-retos-chak"
+primary_region = "qro"
+
+[env]
+  ORIGINS = "http://localhost:4200,https://TU-APP.vercel.app"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"   # el estado vive en memoria
+  auto_start_machines = true
+  min_machines_running = 1     # una sola máquina: el Map de salas no se replica
+  [[http_service.checks]]
+    path = "/health"
+    interval = "15s"
+    timeout = "3s"
+  [[http_service.http_options.replay_cache]]
+    path_prefix = "/socket.io/"
+    ttl_seconds = 300
+    type = "cookie"
+    name = "chak_instance"

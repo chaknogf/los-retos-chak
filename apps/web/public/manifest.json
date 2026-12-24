@@ -1,0 +1,16 @@
+{
+  "name": "Los Retos Chak",
+  "short_name": "Chak",
+  "description": "Juego grupal multijugador en tiempo real",
+  "lang": "es",
+  "display": "standalone",
+  "orientation": "portrait",
+  "start_url": "/",
+  "background_color": "#1b0b2e",
+  "theme_color": "#1b0b2e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "villana.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

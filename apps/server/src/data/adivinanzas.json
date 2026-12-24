@@ -1,0 +1,14 @@
+[
+  { "id": "ad01", "prompt": "Tiene dientes y no muerde", "answer": "El peine", "options": ["El peine", "El perro", "La sierra eléctrica", "El tiburón"] },
+  { "id": "ad02", "prompt": "Cuanto más le quitas, más grande es", "answer": "El hoyo", "options": ["El hoyo", "La deuda", "El globo", "La torre"] },
+  { "id": "ad03", "prompt": "Vuela sin alas y llora sin ojos", "answer": "La nube", "options": ["La nube", "El avión", "El humo", "La cometa"] },
+  { "id": "ad04", "prompt": "Tiene agujas y no sabe coser", "answer": "El reloj", "options": ["El reloj", "El sastre", "El cojín", "La brújula"] },
+  { "id": "ad05", "prompt": "Tengo llaves y no abro ninguna puerta", "answer": "El piano", "options": ["El piano", "El candado", "El mapa", "El coche"] },
+  { "id": "ad06", "prompt": "Siempre camino y nunca me muevo de mi sitio", "answer": "La carretera", "options": ["La carretera", "El río", "El tren", "El reloj"] },
+  { "id": "ad07", "prompt": "Me lavan y aunque más me lavan, más negro me pongo", "answer": "El agua", "options": ["El agua", "El carbón", "El barro", "La tinta"] },
+  { "id": "ad08", "prompt": "Tiene cuatro patas y no puede andar", "answer": "La mesa", "options": ["La mesa", "El perro", "La silla", "El gato"] },
+  { "id": "ad09", "prompt": "Cuanto más seco está, más moja", "answer": "La toalla", "options": ["La toalla", "La esponja", "La botella", "El paraguas"] },
+  { "id": "ad10", "prompt": "Tiene pico y no pica, tiene plumas y no vuela", "answer": "La pluma estilográfica", "options": ["La pluma estilográfica", "El loro", "El pingüino", "El erizo"] },
+  { "id": "ad11", "prompt": "Va contigo a todas partes pero nunca habla", "answer": "Tu sombra", "options": ["Tu sombra", "Tu mochila", "Tu reflejo", "Tu teléfono"] },
+  { "id": "ad12", "prompt": "Se rompe antes de usarse", "answer": "El huevo", "options": ["El huevo", "El cristal", "El papel", "El hielo"] }
+]

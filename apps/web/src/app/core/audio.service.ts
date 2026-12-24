@@ -1,0 +1,45 @@
+import { Injectable, signal } from '@angular/core';
+
+/** Síntesis Web Audio sin archivos: desbloqueo obligatorio por gesto del usuario (iOS). */
+@Injectable({ providedIn: 'root' })
+export class AudioService {
+  muted = signal(false);
+  private ctx?: AudioContext;
+
+  async unlock() {
+    try {
+      this.ctx ??= new AudioContext();
+      if (this.ctx.state === 'suspended') await this.ctx.resume();
+    } catch { /* sin audio disponible */ }
+  }
+
+  tone(freq = 600, duration = 0.12, type: OscillatorType = 'sine', volume = 0.16, slideTo?: number) {
+    if (this.muted() || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, now);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + duration);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(now);
+    o.stop(now + duration + 0.02);
+  }
+
+  green() { this.tone(880, 0.28, 'triangle', 0.2, 1320); }
+  red() { this.tone(220, 0.35, 'sawtooth', 0.14, 160); }
+  tick(intensity = 0) { this.tone(700 + intensity * 45, 0.05, 'square', 0.09); }
+  explode() { this.tone(180, 0.55, 'sawtooth', 0.28, 42); }
+  eliminated() {
+    this.tone(320, 0.22, 'sawtooth', 0.22, 120);
+    setTimeout(() => this.tone(160, 0.45, 'sawtooth', 0.22, 70), 180);
+  }
+  victory() {
+    [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, 'triangle', 0.18), i * 110));
+  }
+  flip() { this.tone(520, 0.07, 'sine', 0.07, 760); }
+  buzz() { this.tone(1100, 0.14, 'square', 0.18); }
+}

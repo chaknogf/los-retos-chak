@@ -1,0 +1,257 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { io, type Socket } from 'socket.io-client';
+
+const PORT = 19000 + Math.floor(Math.random() * 900);
+const SERVER_URL = `http://localhost:${PORT}`;
+let server: ChildProcess;
+const sockets: Socket[] = [];
+
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+const once = <T = any>(s: Socket, ev: string, ms = 12000): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const t = setTimeout(() => { s.off(ev, fn); reject(new Error(`timeout esperando ${ev}`)); }, ms);
+    const fn = (v: T) => { clearTimeout(t); s.off(ev, fn); resolve(v); };
+    s.on(ev, fn);
+  });
+const emitAck = <T = any>(s: Socket, ev: string, data: any = {}, ms = 6000): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`timeout ack ${ev}`)), ms);
+    s.emit(ev, data, (v: T) => { clearTimeout(t); resolve(v); });
+  });
+
+const latest = new Map<Socket, any>();
+
+async function connect(): Promise<Socket> {
+  const s = io(SERVER_URL, { transports: ['websocket'], reconnection: false, forceNew: true });
+  s.on('room:state', d => latest.set(s, d));
+  sockets.push(s);
+  await once(s, 'connect');
+  return s;
+}
+
+/** Espera al primer room:state que cumple el predicado (ignora estados encolados). */
+async function waitState(s: Socket, pred: (d: any) => boolean, ms = 12000): Promise<any> {
+  const cur = latest.get(s);
+  if (cur && pred(cur)) return cur;
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => { s.off('room:state', fn); reject(new Error('timeout esperando room:state')); }, ms);
+    const fn = (d: any) => { if (pred(d)) { clearTimeout(t); s.off('room:state', fn); resolve(d); } };
+    s.on('room:state', fn);
+  });
+}
+
+async function waitHealth() {
+  for (let i = 0; i < 80; i++) {
+    try {
+      const r = await fetch(`${SERVER_URL}/health`);
+      if (r.ok) return;
+    } catch {}
+    await wait(100);
+  }
+  throw new Error('El servidor no arrancó');
+}
+
+before(async () => {
+  server = spawn('pnpm', ['start'], {
+    cwd: new URL('..', import.meta.url).pathname,
+    env: { ...process.env, PORT: String(PORT), ORIGINS: '*' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
+  });
+  server.stdout?.pipe(process.stdout);
+  server.stderr?.pipe(process.stderr);
+  await waitHealth();
+});
+
+after(async () => {
+  sockets.forEach(s => s.disconnect());
+  if (server?.pid) { try { process.kill(-server.pid, 'SIGTERM'); } catch {} }
+});
+
+const tokens = new Map<string, string>(); // playerId -> sessionToken (solo en el test)
+
+async function makeRoom(playerCount = 6) {
+  const host = await connect();
+  const h = await emitAck(host, 'room:create');
+  const players: Socket[] = [];
+  const pids: string[] = [];
+  for (let i = 0; i < playerCount; i++) {
+    const s = await connect();
+    const res = await emitAck(s, 'room:join', { code: h.code, name: `P${i + 1}`, avatarColor: '#ff3d8b' });
+    players.push(s);
+    pids.push(res.playerId);
+    tokens.set(res.playerId, res.token);
+  }
+  return { host, players, pids, code: h.code, hostToken: h.token };
+}
+
+test('6+ clientes concurrentes: sala, estado público sin secretos y reconexión', async () => {
+  const { host, players, pids, code } = await makeRoom(6);
+  const state = await waitState(host, s => s.players.length === 6);
+  assert.equal(state.code, code);
+  assert.equal(state.players.length, 6);
+  for (const p of state.players) {
+    assert.equal(p.sessionToken, undefined);
+    assert.equal(p.sid, undefined);
+  }
+  const joined = await waitState(players[0], s => s.players.length === 6);
+  assert.equal(joined.players.length, 6);
+  assert.equal(joined.players[0].id, pids[0]);
+
+  // Token inválido: el servidor rechaza la reconexión
+  const rogue = await connect();
+  let err = '';
+  rogue.on('room:error', (e: any) => { err = e.message });
+  rogue.emit('room:reconnect', { code, token: 'invalido' });
+  await wait(150);
+  assert.match(err, /sesión inválida/i);
+
+  const p2 = players[1];
+  p2.disconnect();
+  await wait(150);
+  const fresh = await connect();
+  const rec = await emitAck(fresh, 'room:reconnect', { code, token: tokens.get(pids[1]) });
+  assert.equal(rec.playerId, pids[1]);
+}, { timeout: 30000 });
+
+test('autoridad del servidor: solo anfitrión controla fases y puntajes', async () => {
+  const { host, players, pids } = await makeRoom(6);
+  let err = '';
+  players[0].on('room:error', (e: any) => { err = e.message });
+  players[0].emit('host:start_cycle');
+  await wait(150);
+  assert.match(err, /anfitrión/i);
+
+  host.emit('host:override_score', { playerId: pids[0], delta: 3 });
+  const st = await waitState(host, s => s.players.some((p: any) => p.id === pids[0] && p.score === 3));
+  assert.equal(st.players.find((p: any) => p.id === pids[0]).score, 3);
+});
+
+test('Papa caliente: validación de portador, desconexión abrupta y explosión', async () => {
+  const { host, players, pids } = await makeRoom(6);
+  host.emit('host:config_update', { potatoFuseSec: 0 });
+  host.emit('potato:start');
+  const st = await waitState(host, s => s.phase === 'potato');
+  assert.equal(st.phase, 'potato');
+  const holder = st.activeMinigameState.holderId;
+  assert.ok(pids.includes(holder));
+  const holderIdx = pids.indexOf(holder);
+  const holderSocket = players[holderIdx];
+
+  // Un jugador que NO tiene la papa no puede pasarla
+  const other = players[(holderIdx + 1) % players.length];
+  other.emit('potato:pass', { gesture: 'button' });
+  await wait(200);
+  assert.equal(latest.get(host).activeMinigameState.holderId, holder);
+
+  // Desconexión abrupta del portador: la papa avanza a otro jugador conectado
+  holderSocket.disconnect();
+  const st3 = await waitState(host, s => s.activeMinigameState?.holderId && s.activeMinigameState.holderId !== holder);
+  const newHolder = st3.activeMinigameState.holderId;
+  assert.ok(pids.filter(id => id !== holder).includes(newHolder));
+
+  // Pausa / reanudación / explosión controlada por el host
+  host.emit('potato:pause');
+  assert.equal((await waitState(host, s => s.paused === true)).paused, true);
+  host.emit('potato:resume');
+  assert.equal((await waitState(host, s => s.paused === false)).paused, false);
+  const boom = once(host, 'potato:stop');
+  host.emit('potato:stop');
+  const res = await boom;
+  assert.equal(res.loserId, newHolder);
+});
+
+test('Luz roja: ventana de gracia y eliminación por movimiento', async () => {
+  const { host, players } = await makeRoom(6);
+  host.emit('host:config_update', { graceMs: 450 });
+  host.emit('redgreen:start');
+
+  // Calibración (4s) -> GREEN (2-4.5s) -> RED
+  const redState = await waitState(host, s => s.activeMinigameState?.signal === 'red', 14000);
+  const red = redState.activeMinigameState;
+  assert.equal(red.signal, 'red');
+
+  // Movimiento dentro de la gracia: ignorado
+  players[0].emit('redgreen:moved', { clientTimestamp: Date.now(), delta: 5 });
+  await wait(120);
+  const st = latest.get(host);
+  assert.equal(st.players.filter((p: any) => p.isEliminatedInRound).length, 0);
+
+  // Espera a que termine la gracia y reporta movimiento
+  await wait(Math.max(0, red.graceMs + red.at - Date.now()) + 120);
+  const eliminated = once(host, 'redgreen:eliminated');
+  players[0].emit('redgreen:moved', { clientTimestamp: Date.now(), delta: 9 });
+  const ev = await Promise.race([eliminated, wait(3000).then(() => { throw new Error('no eliminó'); })]);
+  assert.equal(ev.playerId, st.players[0].id);
+});
+
+test('Memoria social: privacidad de cartas, match/trap y turno ante desconexión', async () => {
+  const { host, players, pids } = await makeRoom(6);
+  host.emit('host:config_update', { trap: true });
+
+  const deals = new Map<Socket, any>();
+  players.forEach(p => p.on('memory:deal', d => deals.set(p, d)));
+  const states: any[] = [];
+  host.on('room:state', s => states.push(s));
+
+  host.emit('memory:start');
+  await wait(250);
+
+  for (const p of players) {
+    const d = deals.get(p);
+    assert.ok(d?.face, 'cada jugador recibe su carta');
+    assert.equal(d.face.isImpostor, undefined);
+    assert.equal(d.isImpostor, undefined);
+    assert.equal(d.playerId, undefined);
+    assert.equal(d.face.key, undefined);
+    const raw = JSON.stringify(d);
+    assert.equal(raw.includes('isImpostor'), false);
+  }
+  for (const s of states.filter((x: any) => x.phase === 'memory')) {
+    const raw = JSON.stringify(s);
+    assert.equal(raw.includes('isImpostor'), false);
+    assert.equal(raw.includes('sessionToken'), false);
+    assert.equal(raw.includes('memory:deal'), false);
+    assert.equal(raw.includes('face'), false);
+  }
+
+  // Esperar al turno (revelación 7s)
+  const turnState = await waitState(host, s => s.activeMinigameState?.stage === 'turn', 13000);
+  const pickerId = turnState.activeMinigameState.pickerId;
+  const picker = players[pids.indexOf(pickerId)];
+
+  // Desconexión del jugador en turno -> el servidor rota sin bloquear
+  picker.disconnect();
+  const st = await waitState(host, s => s.activeMinigameState?.stage === 'turn' && s.activeMinigameState.pickerId !== pickerId);
+  assert.notEqual(st.activeMinigameState.pickerId, pickerId);
+
+  // El nuevo picker elige a un objetivo y se publica memory:reveal_pair
+  const nextPickerId = st.activeMinigameState.pickerId;
+  const nextPicker = players[pids.indexOf(nextPickerId)];
+  assert.ok(nextPicker.connected);
+  const target = st.players.find((p: any) => p.id !== nextPickerId && p.isConnected && !p.isEliminatedInRound)!;
+  const reveal = once(host, 'memory:reveal_pair');
+  nextPicker.emit('memory:pick', { targetPlayerId: target.id });
+  const pair = await reveal;
+  assert.ok(['match', 'trap', 'miss'].includes(pair.result));
+  assert.equal(pair.cards.length, 2);
+  assert.equal(JSON.stringify(pair).includes('isImpostor'), false);
+}, { timeout: 35000 });
+
+test('Adivinanzas: buzzer bloquea a los demás y el host juzga', async () => {
+  const { host, players } = await makeRoom(6);
+  const started = once(host, 'riddle:start');
+  host.emit('riddle:start', { mode: 'buzzer' });
+  await started;
+  const st = await waitState(host, s => s.phase === 'riddle' && !!s.activeMinigameState);
+  players[0].emit('riddle:buzz');
+  players[1].emit('riddle:buzz');
+  const locked = await waitState(host, s => !!s.activeMinigameState?.buzzedId);
+  assert.equal(locked.activeMinigameState.buzzedId, st.players[0].id);
+  host.emit('riddle:judge', { ok: true });
+  const rev = await once(host, 'riddle:reveal');
+  assert.ok(rev.answer);
+  assert.deepEqual(rev.winners, [locked.activeMinigameState.buzzedId]);
+});

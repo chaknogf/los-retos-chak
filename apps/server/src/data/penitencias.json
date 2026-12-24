@@ -1,0 +1,17 @@
+[
+  { "id": "pe01", "text": "Imita a un animal hasta que el grupo lo adivine", "level": "suave", "requiresHostApproval": true },
+  { "id": "pe02", "text": "Habla como locutor de radio durante un minuto", "level": "suave", "requiresHostApproval": true },
+  { "id": "pe03", "text": "Di tres cumplidos exagerados a objetos de la sala", "level": "suave", "requiresHostApproval": true },
+  { "id": "pe04", "text": "Camina por la habitación como si estuvieras en la alfombra roja", "level": "suave", "requiresHostApproval": true },
+  { "id": "pe05", "text": "Canta el estribillo de una canción con voz de ópera", "level": "suave", "requiresHostApproval": true },
+  { "id": "pe06", "text": "Baila 15 segundos sin música y sin sonreír", "level": "picante", "requiresHostApproval": true },
+  { "id": "pe07", "text": "Haz una escena dramática de despedida con una silla", "level": "picante", "requiresHostApproval": true },
+  { "id": "pe08", "text": "Intenta convencer al grupo de que eres un famoso disfrazado", "level": "picante", "requiresHostApproval": true },
+  { "id": "pe09", "text": "Recita la tabla del 7 haciendo poses de bailarín", "level": "picante", "requiresHostApproval": true },
+  { "id": "pe10", "text": "Deja que el grupo elija una palabra y úsala en cinco frases distintas", "level": "picante", "requiresHostApproval": true },
+  { "id": "pe11", "text": "Dirige una ola humana y todos te siguen hasta que digas «ya»", "level": "grupo", "requiresHostApproval": true },
+  { "id": "pe12", "text": "Organiza una porra: el grupo propone y túcantas el resultado", "level": "grupo", "requiresHostApproval": true },
+  { "id": "pe13", "text": "Todos se turnan para decirte un piropo y tú debes responder con drama", "level": "grupo", "requiresHostApproval": true },
+  { "id": "pe14", "text": "Inventen entre todos un nombre de banda y hagan el coro", "level": "grupo", "requiresHostApproval": true },
+  { "id": "pe15", "text": "Elige a un compañero: hagan una estatua conjunta durante 10 segundos", "level": "grupo", "requiresHostApproval": true }
+]

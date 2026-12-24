@@ -1,0 +1,160 @@
+/** Contratos compartidos del servidor de Los Retos Chak.
+ *  El servidor es la única fuente de verdad: puntajes, eliminaciones y fases.
+ */
+
+export type Mode = 'lobby' | 'roulette' | 'riddle' | 'potato' | 'redgreen' | 'memory' | 'scoreboard';
+export type GameMode = Exclude<Mode, 'lobby' | 'scoreboard'>;
+export type Level = 'suave' | 'picante' | 'grupo';
+export type Sensitivity = 'baja' | 'media' | 'alta';
+export type Scoring = 'points' | 'prizes' | 'hybrid';
+export type RiddleMode = 'buzzer' | 'mc' | 'text';
+export type JokeSource = 'propio' | 'sugerir';
+export type ResolveOutcome = 'completado' | 'fallido' | 'omitido';
+export type PairResult = 'match' | 'trap' | 'miss';
+export type RouletteSegment = 'penitencia' | 'premio' | 'chiste' | 'pandora';
+
+export interface Player {
+  id: string;
+  sessionToken: string; // NUNCA se emite
+  sid: string;          // NUNCA se emite
+  name: string;
+  emoji: string;
+  avatarColor: string;
+  score: number;
+  isHost: boolean;
+  isConnected: boolean;
+  isEliminatedInRound: boolean;
+  streak: number;
+  shieldCount: number;
+}
+
+export type PublicPlayer = Omit<Player, 'sessionToken' | 'sid'>;
+
+export interface CycleConfig {
+  cycle: GameMode[];
+  cycleIndex: number;
+  autoRotate: boolean;
+  level: Level;
+  sensitivity: Sensitivity;
+  scoring: Scoring;
+  graceMs: number;
+  trap: boolean;
+  potatoFuseSec: number;
+  potatoRandom: boolean;
+  wrongBuzzPenalty: boolean;
+}
+
+export interface RoomTimer {
+  h: NodeJS.Timeout;
+  fn: () => void;
+  end: number;
+  left: number;
+}
+
+/** Estado interno completo. `secret` y `sessionToken` jamás salen del servidor. */
+export interface Room {
+  code: string;
+  hostSessionId: string; // sid del socket anfitrión actual
+  hostToken: string;     // NUNCA se emite
+  createdAt: number;
+  lastActivityAt: number;
+  phase: Mode;
+  roundNumber: number;
+  players: Player[];
+  config: CycleConfig;
+  activeMinigameState: any; // proyección pública del juego actual
+  history: string[];
+  paused: boolean;
+  multiplier: number;
+  rules?: string[];
+  game: any;   // estado público del minijuego (puede incluir secretos del servidor; usar sanitize)
+  secret: any; // NUNCA se emite
+  used: Set<string>;
+  queue?: GameMode[];
+  timer?: RoomTimer;
+  autoNext?: boolean;
+}
+
+export interface PublicRoomState {
+  code: string;
+  phase: Mode;
+  roundNumber: number;
+  players: PublicPlayer[];
+  config: CycleConfig;
+  activeMinigameState: any;
+  history: string[];
+  paused: boolean;
+  multiplier: number;
+  rules?: string[];
+  serverTimestamp: number;
+}
+
+/* ---------- Contenido ---------- */
+export interface Penitencia { id: string; text: string; level: Level; requiresHostApproval: boolean }
+export interface Premio { id: string; text: string; points: number; effect: string | null }
+export interface Chiste { id: string; text: string }
+export interface Adivinanza { id: string; prompt: string; answer: string; options: string[] }
+export interface PandoraEvent { id: string; text: string; effect: string; rule: string }
+export interface CardFace { icon: string; color: string; rotate: number; badge: string; border: string; scale: number; pattern: string }
+export interface MemoryCardDef { key: string; label: string; normal: CardFace; impostor: CardFace }
+
+/* ---------- Contrato WebSocket: Cliente -> Servidor ---------- */
+export interface ClientToServerEvents {
+  'room:create': (data?: {}, ack?: (res: { code: string; token: string }) => void) => void;
+  'room:join': (data: { code: string; name: string; avatarColor?: string }, ack?: (res: { code: string; playerId: string; token: string }) => void) => void;
+  'room:reconnect': (data: { code: string; token: string }, ack?: (res: { host: boolean; playerId?: string; code: string }) => void) => void;
+  'room:leave': (data?: {}) => void;
+
+  'host:config_update': (data: Partial<CycleConfig>) => void;
+  'host:start_cycle': (data?: {}) => void;
+  'host:next_mode': (data?: {}) => void;
+  'host:chaos': (data?: {}) => void;
+  'host:pause': (data?: {}) => void;
+  'host:resume': (data?: {}) => void;
+  'host:override_score': (data: { playerId: string; delta: number }) => void;
+  'host:show_scoreboard': (data?: {}) => void;
+  'host:back_to_lobby': (data?: {}) => void;
+
+  'roulette:spin': (data?: {}) => void;
+  'roulette:joke': (data: { source: JokeSource }) => void;
+  'roulette:resolve': (data: { outcome: ResolveOutcome }) => void;
+
+  'riddle:start': (data: { mode: RiddleMode }) => void;
+  'riddle:buzz': (data?: {}) => void;
+  'riddle:answer': (data: { value: string }) => void;
+  'riddle:judge': (data: { ok: boolean }) => void;
+
+  'potato:start': (data?: {}) => void;
+  'potato:pass': (data?: { gesture?: 'swipe' | 'shake' | 'button' }) => void;
+  'potato:pause': (data?: {}) => void;
+  'potato:resume': (data?: {}) => void;
+  'potato:stop': (data?: {}) => void;
+
+  'redgreen:start': (data?: {}) => void;
+  'redgreen:moved': (data?: { clientTimestamp?: number; delta?: number }) => void;
+
+  'memory:start': (data?: {}) => void;
+  'memory:peek': (data?: {}) => void;
+  'memory:pick': (data: { targetPlayerId: string }) => void;
+}
+
+/* ---------- Contrato WebSocket: Servidor -> Cliente ---------- */
+export interface ServerToClientEvents {
+  'room:state': (state: PublicRoomState) => void;
+  'room:error': (err: { event?: string; message: string }) => void;
+  'player:eliminated': (data: { reason: string }) => void;
+
+  'roulette:result': (data: any) => void;
+  'roulette:resolve': (data: any) => void;
+  'riddle:start': (data: any) => void;
+  'riddle:reveal': (data: any) => void;
+  'potato:tick': (data: any) => void;
+  'potato:stop': (data: any) => void;
+  'redgreen:signal': (data: any) => void;
+  'redgreen:eliminated': (data: any) => void;
+  'redgreen:finish': (data: any) => void;
+  'memory:deal': (data: { face: CardFace; peeksLeft: number }) => void;
+  'memory:turn': (data: any) => void;
+  'memory:reveal_pair': (data: any) => void;
+  'memory:finish': (data: any) => void;
+}

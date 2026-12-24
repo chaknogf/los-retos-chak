@@ -1,0 +1,55 @@
+import type { Room, GameMode } from '../types';
+import { connected, pick, shuffle, start, setAutoNext } from './common';
+import { spin, joke, resolve as rouletteResolve } from './roulette';
+import { riddleStart, buzz, judge, answer } from './riddle';
+import { potato, pass, explode as potatoExplode, left as potatoLeft } from './potato';
+import { redgreen, moved } from './redgreen';
+import { memory, deal, peek, choose, left as memoryLeft } from './memory';
+import { cycleMode, sync } from '../rooms/roomManager';
+
+export * from './common';
+export { spin, joke, rouletteResolve };
+export { riddleStart, buzz, judge, answer };
+export { potato, pass, potatoExplode, potatoLeft };
+export { redgreen, moved };
+export { memory, deal, peek, choose, memoryLeft };
+
+export function startMode(r: Room, mode: GameMode) {
+  start(r, mode);
+  if (mode === 'potato') potato(r);
+  if (mode === 'redgreen') redgreen(r);
+  if (mode === 'memory') memory(r);
+  sync(r);
+}
+
+/** Auto-rotación al terminar una ronda cuando config.autoRotate está activo. */
+setAutoNext(r => {
+  const mode = cycleMode(r, r.config.cycleIndex + 1);
+  startMode(r, mode);
+  if (mode === 'roulette') spin(r);
+  if (mode === 'riddle') riddleStart(r, pick(['buzzer', 'mc', 'text'] as const));
+});
+
+/** «Caos Chak»: la sala decide el orden y las reglas de la siguiente vuelta. */
+export function chaos(r: Room) {
+  if (connected(r).length < 3) throw new Error('Mínimo 3 jugadores para el Caos Chak');
+  if (!r.queue?.length) {
+    r.queue = shuffle<GameMode>(['roulette', 'riddle', 'potato', 'redgreen', 'memory']);
+    Object.assign(r.config, {
+      level: pick(['suave', 'picante', 'grupo'] as const),
+      trap: !!Math.floor(Math.random() * 2),
+      potatoRandom: !!Math.floor(Math.random() * 2),
+      potatoFuseSec: 20 + Math.floor(Math.random() * 40),
+      graceMs: 350 + Math.floor(Math.random() * 151),
+    });
+    const c = r.config;
+    r.rules = [
+      `Nivel de retos: ${c.level}`,
+      c.trap ? 'Memoria con trampa extra' : 'Memoria clásica',
+      c.potatoRandom ? 'La papa salta al azar' : 'La papa va en orden',
+      `Luz roja perdona ${c.graceMs} ms`,
+      c.potatoFuseSec ? `Fuso oculto de ${c.potatoFuseSec} s en la papa` : 'Sin fuso: el anfitrión detiene la papa',
+    ];
+  }
+  startMode(r, r.queue.pop()!);
+}

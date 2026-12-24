@@ -1,0 +1,25 @@
+# Los Retos Chak: guía para el agente
+
+Juego grupal presencial en tiempo real. Idioma de la interfaz: español. Gestor: **solo pnpm**.
+
+## Estructura
+- `apps/server` (Node, Socket.io, Fly.io): `index.ts` eventos, permisos, CORS, rate limits y sticky WS; `rooms/roomManager.ts` salas, temporizadores y estado público; `games/` un archivo por minijuego + `common.ts` + `index.ts` (azar y `chaos`); `data/*.json` seis paquetes de contenido; `test/game.test.ts` pruebas de aceptación.
+- `apps/web` (Angular 19, Vercel): `core/` (ws, sensores, audio, wakelock, feedback), `features/` (lobby, host, play y `games/`), `shared/components/card-flip`, `public/villana.svg` Doña Risas.
+
+## Comandos
+- Servidor: `pnpm --dir apps/server dev` (puerto 8080).
+- Web: `pnpm --dir apps/web start` (puerto 4200).
+- Raíz: `pnpm typecheck`, `pnpm test`, `pnpm build`.
+
+## Reglas que no se rompen
+1. El servidor decide puntajes, eliminaciones y fases.
+2. Nunca emitir `secret`, `sessionToken`, `sid`, `isImpostor` ni la carta de otro jugador antes de `memory:reveal_pair`.
+3. El estado vive en memoria: una sola máquina en Fly (`min_machines_running = 1`).
+4. Todo temporizador usa `schedule` para que la pausa funcione.
+
+## Despliegue
+- Fly vía GitHub Actions (`.github/workflows/fly.yml`, secreto `FLY_API_TOKEN`): poner el dominio de Vercel en `ORIGINS` en `apps/server/fly.toml` y hacer push a `main`.
+- Vercel: Root Directory `apps/web`, variable `NG_APP_WS_URL=https://<app>.fly.dev`.
+
+## Estado
+Implementado y verificado (`pnpm typecheck`, `pnpm test`: 6/6 suites, `pnpm build`).
