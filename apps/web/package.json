@@ -2,6 +2,7 @@
   "name": "chak-web",
   "private": true,
   "packageManager": "pnpm@12.16.1",
+  "engines": { "node": "22.x" },
   "scripts": {
     "prebuild": "node env.mjs",
     "prestart": "node env.mjs",

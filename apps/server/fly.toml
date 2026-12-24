@@ -2,7 +2,7 @@ app = "los-retos-chak"
 primary_region = "iad"
 
 [env]
-  ORIGINS = "http://localhost:4200,https://TU-APP.vercel.app"
+  ORIGINS = "http://localhost:4200,http://localhost:5173,https://*.vercel.app"
 
 [http_service]
   internal_port = 8080

@@ -19,7 +19,7 @@ Juego grupal presencial en tiempo real. Idioma de la interfaz: español. Gestor:
 
 ## Despliegue
 - Fly vía GitHub Actions (`.github/workflows/fly.yml`, secreto `FLY_API_TOKEN`): poner el dominio de Vercel en `ORIGINS` en `apps/server/fly.toml` y hacer push a `main`.
-- Vercel: Root Directory `apps/web`, variable `NG_APP_WS_URL=https://<app>.fly.dev`.
+- Vercel (plan Hobby/gratis): Root Directory `apps/web`, sin variables obligatorias (`env.mjs` apunta a Fly cuando detecta `VERCEL`), todo en `vercel.json` con pnpm; `ORIGINS` de Fly admite `https://*.vercel.app`.
 
 ## Estado
 Implementado y verificado (`pnpm typecheck`, `pnpm test`: 6/6 suites, `pnpm build`).

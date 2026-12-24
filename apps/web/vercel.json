@@ -1,1 +1,8 @@
-{"outputDirectory":"dist/browser","buildCommand":"pnpm build","installCommand":"pnpm install --frozen-lockfile","rewrites":[{"source":"/(.*)","destination":"/index.html"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "angular",
+  "outputDirectory": "dist/browser",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm build",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

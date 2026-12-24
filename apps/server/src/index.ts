@@ -6,8 +6,7 @@ import type { Room, Player, RiddleMode, ResolveOutcome, JokeSource, GameMode } f
 
 const PORT = Number(process.env.PORT ?? 8080);
 const RAW_ORIGINS = process.env.ORIGINS ?? 'http://localhost:4200,http://localhost:5173';
-const ALLOW_ALL = RAW_ORIGINS.trim() === '*';
-const ORIGINS = RAW_ORIGINS.split(',').map(s => s.trim()).filter(Boolean);
+import { originAllowed } from './cors';
 
 const MACHINE_ID = process.env.FLY_MACHINE_ID ?? '';
 
@@ -36,7 +35,7 @@ const http = createServer((q, res) => {
 
 const io = new Server(http, {
   cors: {
-    origin: (origin, cb) => cb(null, ALLOW_ALL || !origin || ORIGINS.includes(origin)),
+    origin: (origin, cb) => cb(null, originAllowed(origin, RAW_ORIGINS)),
     credentials: true,
   },
   maxHttpBufferSize: 8192,

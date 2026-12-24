@@ -6,23 +6,44 @@ Juego grupal multijugador en tiempo real para móvil (español): ruleta de retos
 - **Backend**: Node.js + Socket.io en TypeScript, en `apps/server` (Fly.io), única fuente de verdad.
 - **Gestor de paquetes**: **solo pnpm** (`pnpm@12.16.1`). No se usa npm en código, Docker ni despliegue.
 
-## Arranque local
+## Probar en local (desarrollo, solo pnpm)
+
+Primera vez (dos proyectos independientes, solo pnpm):
 
 ```bash
-pnpm install
-# terminal 1
-pnpm --dir apps/server dev            # ws://localhost:8080
-# terminal 2
-pnpm --dir apps/web start             # http://localhost:4200
+pnpm --dir apps/server install --frozen-lockfile
+pnpm --dir apps/web install --frozen-lockfile
 ```
 
-`apps/web/env.mjs` genera `apps/web/src/env.ts` a partir de `NG_APP_WS_URL` (por defecto `http://localhost:8080`) antes de `start` y `build`.
+Dos terminales:
+
+```bash
+# terminal 1: servidor de salas en ws://localhost:8080
+pnpm --dir apps/server dev
+
+# terminal 2: Angular en http://localhost:4200
+pnpm --dir apps/web start
+```
+
+Abre <http://localhost:4200>, crea una sala como anfitrión y abre `/play/<CODE>` en otras pestañas para jugar. `apps/web/env.mjs` genera `apps/web/src/env.ts` antes de `start` y `build`: en local usa `http://localhost:8080` (o `NG_APP_WS_URL` si lo defines) y en Vercel usa `https://los-retos-chak.fly.dev`.
+
+**Probar desde el móvil en la misma Wi-Fi** (el móvil no entiende `localhost` de tu PC):
+
+```bash
+# terminal 1
+ORIGINS='*' pnpm --dir apps/server dev
+
+# terminal 2 (sustituye <TU-IP> por la IP local de tu PC, p. ej. 192.168.1.42)
+NG_APP_WS_URL=http://<TU-IP>:8080 pnpm --dir apps/web start -- --host 0.0.0.0
+```
+
+En el móvil abre `http://<TU-IP>:4200`; el QR del anfitrión ya apuntará a esa IP. iOS requiere HTTPS para `DeviceMotionEvent.requestPermission()`: para sensores en iOS usa el despliegue de Vercel/Fly; en Android o en navegador de escritorio funciona en HTTP local. Para probar sensores en iOS en local, usa un túnel HTTPS (p. ej. `pnpm dlx localtunnel --port 4200`) y apunta `NG_APP_WS_URL` al de Fly o a un túnel del puerto 8080.
 
 Verificaciones:
 
 ```bash
 pnpm typecheck      # tsc --noEmit del servidor
-pnpm test           # 6 suites de aceptación con 6+ clientes concurrentes
+pnpm test           # 7 suites de aceptación con 6+ clientes concurrentes
 pnpm build          # build de producción de Angular
 ```
 
@@ -52,12 +73,7 @@ Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.j
    ```
 2. Crear un token de API en <https://fly.io/user/personal_access_tokens> y añadirlo como **Secret** `FLY_API_TOKEN` en GitHub → *Settings → Secrets and variables → Actions*.
 3. Conectar el repositorio y hacer push a `main`. El workflow `.github/workflows/fly.yml` ejecuta `pnpm typecheck && pnpm test` (solo pnpm) y luego `fly deploy --remote-only --config fly.toml` dentro de `apps/server`. También puedes lanzarlo manualmente con *Run workflow*.
-4. Configurar los orígenes permitidos en `apps/server/fly.toml`:
-   ```toml
-   [env]
-     ORIGINS = "http://localhost:4200,https://TU-APP.vercel.app"
-   ```
-   y desplegar de nuevo (push o *Run workflow*). `ORIGINS = "*"` solo para pruebas.
+4. `apps/server/fly.toml` ya trae `ORIGINS = "http://localhost:4200,http://localhost:5173,https://*.vercel.app"`: admite tanto la URL de producción como cualquier preview de Vercel Hobby sin volver a tocar la configuración en cada deploy. `ORIGINS = "*"` también está soportado (solo para pruebas; el servidor refleja el origen del cliente, compatible con `credentials: true`).
 
 Notas de estado y sesiones:
 - `auto_stop_machines = "off"`, `min_machines_running = 1` y `--ha=false` en el deploy: el `Map` de salas vive en memoria; **no escalar a varias máquinas** sin mover el estado a un store compartido.
@@ -71,23 +87,27 @@ cd apps/server
 fly deploy --remote-only
 ```
 
-## Despliegue del frontend en Vercel
+## Despliegue del frontend en Vercel (plan Hobby / gratis)
 
-1. Importar el repositorio en Vercel → *Add New Project* → **Root Directory: `apps/web`**.
-2. Framework preset: Angular; Build Command: `pnpm build`; Install Command: `pnpm install --frozen-lockfile` (pnpm se detecta por `packageManager`).
-3. Variable de entorno del proyecto: `NG_APP_WS_URL = https://los-retos-chak.fly.dev` (o el hostname que asigne Fly). `env.mjs` la escribe en `src/env.ts` durante el build.
-4. `apps/web/vercel.json` reescribe todas las rutas a `index.html` para que `/host/:code` y `/play/:code` funcionen al recargar.
-5. Tras asignar el dominio de Vercel, actualiza `ORIGINS` en `apps/server/fly.toml` y vuelve a desplegar el backend desde GitHub.
+Todo está ajustado al plan **Hobby** (gratis): sitio estático Angular, sin Vercel Functions, sin regiones ni opciones de pago, y sin variables de entorno obligatorias.
+
+1. Importar el repositorio en Vercel (cuenta personal; Hobby no admite repos de organizaciones) → *Add New Project* → **Root Directory: `apps/web`**.
+2. `apps/web/vercel.json` fija todo automáticamente: `framework: "angular"`, `outputDirectory: "dist/browser"`, `installCommand: "pnpm install --frozen-lockfile"` y `buildCommand: "pnpm build"` (solo **pnpm**, obedece `packageManager: pnpm@12.16.1` y `engines.node: 22.x`), más el rewrite a `index.html` para `/host/:code` y `/play/:code`.
+3. **No hace falta configurar `NG_APP_WS_URL`**: `apps/web/env.mjs` detecta `VERCEL` en el build y apunta por defecto a `https://los-retos-chak.fly.dev`. Solo configúrala si usas otro dominio de backend.
+4. El build tarda ~3 s con 2 vCPU / 8 GB (muy por debajo del límite de 45 min de Hobby) y genera ~102 kB transferidos. Hobby permite 1 build a la vez y hasta 100 deploys/día; no se usan funciones ni build personalizado.
+
+> Nota: para que el websocket funcione desde cualquier URL `*.vercel.app` (producción y previews), Fly ya tiene `https://*.vercel.app` en `ORIGINS`. No hay que editar nada al cambiar de dominio de Vercel.
 
 ## Pruebas de aceptación incluidas
 
-`apps/server/test/game.test.ts` (`pnpm test`) valida:
+`apps/server/test/*.test.ts` (`pnpm test`) valida:
 1. 6+ clientes concurrentes, estado público sin secretos y reconexión con `sessionToken`.
 2. Autoridad: un jugador no puede cambiar fase ni puntajes; el anfitrión sí.
 3. Papa caliente: rechazo de pase de quien no es portador, desconexión abrupta del portador, pausa y explosión.
 4. Luz roja: ventana de gracia y eliminación por movimiento tras ella.
 5. Memoria social: privacidad de cartas, `memory:peek`, match/trampa y rotación de turno si se desconecta quien elige.
 6. Adivinanzas: buzzer bloquea a los demás y el anfitrión juzga.
+7. CORS: dominios de producción y preview de Vercel Hobby (`https://*.vercel.app`) y rechazo de orígenes ajenos.
 
 ## Estructura
 
