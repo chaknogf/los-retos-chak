@@ -63,7 +63,7 @@ Eventos principales:
 | `redgreen:start`, `redgreen:moved` | |
 | `memory:start`, `memory:peek`, `memory:pick` | |
 
-Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.json`, `chistes.json`, `adivinanzas.json`, `trivia.json` (36 preguntas de ciencia, geografía, historia, arte y deportes), `pandora.json` y `memory_cards.json` (parejas normales y diseños impostores con cambios visibles de icono, color y patrón).
+Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.json`, `chistes.json`, `adivinanzas.json`, `trivia.json` (36 preguntas de ciencia, geografía, historia, arte y deportes), `pandora.json` y `memory_cards.json` (parejas normales y diseños impostores con icono, borde y patrón diferentes; conservan el color base).
 
 ## Despliegue de Fly.io usando GitHub (recomendado)
 
