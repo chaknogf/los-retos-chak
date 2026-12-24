@@ -134,4 +134,6 @@ apps/web/src/app/shared/components/chak-pixel-face/  # cara OLED pixelada (7 emo
 ## Avatar de Chak
 
 `app-chak-pixel-face` dibuja en un `<canvas>` de 24×24 píxeles (`image-rendering: pixelated`, ~12 fps, sin assets) una pantalla OLED de cejas, ojos y boca con 7 emociones: `idle`, `talking` (visemes + onda de sonido), `laugh`, `love`, `shy`, `serious` y `shock`. La emoción se deriva en `app.ts` del estado autoritativo (`room:state` / `activeMinigameState`) y de reacciones puntuales (`roulette:result`, `potato:stop`, `redgreen:signal`, `memory:reveal_pair`, `player:eliminated`, `riddle:reveal`). Respeta `prefers-reduced-motion` y pausa el bucle cuando la pestaña está oculta. Sustituye al SVG estático `public/villana.svg`.
+
+Al entrar un jugador nuevo a la sala, el anfitrión y los demás participantes ven un diálogo central «Bienvenido a los juegos» con la lista en vivo de participantes conectados. El jugador que acaba de entrar también ve el diálogo; puede cerrarlo o se cierra automáticamente tras unos segundos.
 # los-retos-chak
