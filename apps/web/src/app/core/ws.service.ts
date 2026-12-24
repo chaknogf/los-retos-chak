@@ -95,8 +95,10 @@ export class WsService {
     try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null'); } catch { return null; }
   }
   private save(m: Session | null) {
-    if (m) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(m));
-    else sessionStorage.removeItem(STORAGE_KEY);
+    try {
+      if (m) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(m));
+      else sessionStorage.removeItem(STORAGE_KEY);
+    } catch { /* la sesión actual sigue viva en memoria aunque el almacenamiento esté bloqueado */ }
     this.me.set(m);
   }
 

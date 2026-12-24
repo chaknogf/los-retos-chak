@@ -7,6 +7,14 @@ import { WakeLockService } from '../../core/wakelock.service';
 
 const COLORS = ['#ff3d8b', '#c8ff4d', '#38bdf8', '#ffc83d', '#a855f7', '#22c55e'];
 
+function storedName() {
+  try { return localStorage.getItem('chak.name') ?? ''; } catch { return ''; }
+}
+
+function rememberName(name: string) {
+  try { localStorage.setItem('chak.name', name); } catch { /* almacenamiento opcional */ }
+}
+
 @Component({
   selector: 'app-lobby',
   standalone: true,
@@ -71,7 +79,7 @@ export class LobbyComponent {
 
   colors = COLORS;
   code = signal((this.route.snapshot.queryParamMap.get('code') ?? '').toUpperCase());
-  name = signal(localStorage.getItem('chak.name') ?? '');
+  name = signal(storedName());
   color = signal(COLORS[0]);
   busy = signal(false);
 
@@ -95,7 +103,7 @@ export class LobbyComponent {
       // Solicita los permisos desde el gesto del usuario, pero no bloquea la entrada
       // esperando la calibración del acelerómetro.
       void this.activate();
-      localStorage.setItem('chak.name', this.name().trim());
+      rememberName(this.name().trim());
       const m = await this.ws.enter('room:join', { code, name: this.name().trim(), avatarColor: this.color() });
       await this.router.navigate(['/play', m.code]);
     } catch (error) {
@@ -110,7 +118,7 @@ export class LobbyComponent {
     this.busy.set(true);
     try {
       await this.activate();
-      if (this.name().trim()) localStorage.setItem('chak.name', this.name().trim());
+      if (this.name().trim()) rememberName(this.name().trim());
       const m = await this.ws.enter('room:create', {});
       await this.router.navigate(['/host', m.code]);
     } catch (error) {

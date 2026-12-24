@@ -248,12 +248,6 @@ export class HostComponent implements OnDestroy {
   authorized() { return this.ws.isHost() && this.route.snapshot.paramMap.get('code')?.toUpperCase() === this.ws.me()?.code; }
 
   constructor() {
-    if (!this.authorized()) {
-      const code = this.route.snapshot.paramMap.get('code')?.toUpperCase() ?? '';
-      void this.router.navigate(['/'], { queryParams: { code }, replaceUrl: true });
-      return;
-    }
-
     effect(() => {
       const s = this.ws.state();
       if (s?.phase !== this.lastPhase) {
