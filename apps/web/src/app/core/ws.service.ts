@@ -52,10 +52,20 @@ export class WsService {
     this.socket.on('memory:deal', (d: { face: CardFace; peeksLeft: number }) => this.card.set(d));
     this.socket.on('room:error', (e: { event?: string; message: string }) => {
       this.error.set(e.message);
-      // Solo abandona la sesión si falló la recuperación de una sesión existente.
-      // Un intento de entrada con código incorrecto no debe redirigir ni borrar nada.
+      // Si falla una sesión guardada, límpiala sin perder el código de invitación
+      // con el que el usuario pudo haber abierto esta pestaña.
       if (e.event === 'room:reconnect' && this.me() && /expirada|inválida|no encontrada/i.test(e.message)) {
-        this.exit();
+        const tree = this.router.parseUrl(this.router.url);
+        const segments = tree.root.children['primary']?.segments.map(segment => segment.path) ?? [];
+        const routeCode = ['host', 'play'].includes(segments[0]) ? segments[1] : '';
+        const inviteCode = String(tree.queryParams['code'] ?? routeCode ?? '').toUpperCase();
+        this.save(null);
+        this.state.set(null);
+        this.card.set(null);
+        if (inviteCode) {
+          this.error.set('');
+          void this.router.navigate(['/'], { queryParams: { code: inviteCode }, replaceUrl: true });
+        }
       }
     });
     this.socket.on('player:eliminated', (e: any) => {
