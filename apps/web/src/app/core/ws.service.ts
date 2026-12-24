@@ -50,9 +50,13 @@ export class WsService {
       this.state.set(s);
     });
     this.socket.on('memory:deal', (d: { face: CardFace; peeksLeft: number }) => this.card.set(d));
-    this.socket.on('room:error', (e: { message: string }) => {
+    this.socket.on('room:error', (e: { event?: string; message: string }) => {
       this.error.set(e.message);
-      if (/expirada|inválida|no encontrada/.test(e.message)) this.exit();
+      // Solo abandona la sesión si falló la recuperación de una sesión existente.
+      // Un intento de entrada con código incorrecto no debe redirigir ni borrar nada.
+      if (e.event === 'room:reconnect' && this.me() && /expirada|inválida|no encontrada/i.test(e.message)) {
+        this.exit();
+      }
     });
     this.socket.on('player:eliminated', (e: any) => {
       if (e.reason === 'shield') { this.feedback.buzz(); return; }
@@ -89,8 +93,10 @@ export class WsService {
   async enter(event: 'room:create' | 'room:join', data: any): Promise<Session> {
     this.error.set('');
     const res = await new Promise<any>((resolve, reject) => {
-      this.socket.timeout(6000).emit(event, data, (err: any, r: any) => err ? reject(err) : resolve(r));
+      this.socket.timeout(12000).emit(event, data, (err: any, r: any) => err ? reject(err) : resolve(r));
     });
+    if (res?.error) throw new Error(res.error);
+    if (!res?.token || !res?.code) throw new Error('El servidor no confirmó la entrada a la sala');
     const m: Session = {
       code: res.code ?? String(data.code ?? '').toUpperCase(),
       token: res.token,

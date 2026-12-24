@@ -43,7 +43,7 @@ Verificaciones:
 
 ```bash
 pnpm typecheck      # tsc --noEmit del servidor
-  pnpm test           # 11 suites de aceptación con 6+ clientes concurrentes
+  pnpm test           # 12 suites de aceptación con 6+ clientes concurrentes
 pnpm build          # build de producción de Angular
 ```
 

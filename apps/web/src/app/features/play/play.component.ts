@@ -61,7 +61,6 @@ export class PlayComponent implements OnDestroy {
     const m = this.ws.me();
     // El QR / enlace compartido abre /play/:code: si aún no entraste, manda al formulario con el código relleno
     if (!this.ws.playerId() || m?.code !== code) {
-      this.ws.error.set(`Escribe tu nombre para entrar a la sala ${code}`);
       void this.router.navigate(['/'], { queryParams: { code } });
       return;
     }

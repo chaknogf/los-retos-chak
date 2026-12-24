@@ -59,13 +59,17 @@ io.on('connection', (s: Socket) => {
   const buckets = new Map<string, { n: number; since: number }>();
 
   // Rate limiting global (18 eventos/s) y por evento sensible
-  s.use(([event], next) => {
+  s.use((packet, next) => {
+    const [event, ...args] = packet;
     const now = Date.now();
     if (now - since > 1000) { hits = 0; since = now; }
     const per = buckets.get(event);
     const limit = LIMITS[event];
     if (++hits > 18 || (limit && per && now - per.since < 1000 && per.n >= limit)) {
-      s.emit('room:error', { event, message: 'Demasiados eventos, baja el ritmo ✋' });
+      const message = 'Demasiados eventos, baja el ritmo ✋';
+      const ack = args.at(-1);
+      if (typeof ack === 'function') ack({ error: message });
+      s.emit('room:error', { event, message });
       return;
     }
     if (limit) {
@@ -78,7 +82,11 @@ io.on('connection', (s: Socket) => {
   const on = (ev: string, fn: (d: any, ack: (v: any) => void) => void) =>
     s.on(ev, (d: any, ack?: any) => {
       try { fn(d ?? {}, typeof ack === 'function' ? ack : () => {}); }
-      catch (e) { s.emit('room:error', { event: ev, message: (e as Error).message }); }
+      catch (e) {
+        const message = (e as Error).message;
+        if (typeof ack === 'function') ack({ error: message });
+        s.emit('room:error', { event: ev, message });
+      }
     });
 
   const room = (): Room => {

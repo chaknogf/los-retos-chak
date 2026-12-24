@@ -129,6 +129,14 @@ test('autoridad del servidor: solo anfitrión controla fases y puntajes', async 
   assert.equal(st.players.find((p: any) => p.id === pids[0]).score, 3);
 });
 
+test('Un código inválido responde de inmediato con un error de entrada legible', async () => {
+  const player = await connect();
+  const errors = once<any>(player, 'room:error');
+  const result = await emitAck<any>(player, 'room:join', { code: '0000', name: 'Invitado' });
+  assert.equal(result.error, 'Sala no encontrada');
+  assert.equal((await errors).message, result.error);
+});
+
 test('Papa caliente: validación de portador, desconexión abrupta y explosión', async () => {
   const { host, players, pids } = await makeRoom(6);
   host.emit('host:config_update', { potatoFuseSec: 0 });

@@ -85,14 +85,24 @@ export class LobbyComponent {
 
   async join(e: Event) {
     e.preventDefault();
-    if (!this.name().trim() || this.code().trim().length < 4) { this.ws.error.set('Pon tu nombre y un código de 4 letras'); return; }
+    const code = this.code().trim().toUpperCase();
+    if (!this.name().trim() || !/^[A-Z0-9]{4}$/.test(code)) {
+      this.ws.error.set('Escribe tu nombre y revisa que el código tenga 4 caracteres');
+      return;
+    }
     this.busy.set(true);
     try {
-      await this.activate();
+      // Solicita los permisos desde el gesto del usuario, pero no bloquea la entrada
+      // esperando la calibración del acelerómetro.
+      void this.activate();
       localStorage.setItem('chak.name', this.name().trim());
-      const m = await this.ws.enter('room:join', { code: this.code().trim(), name: this.name().trim(), avatarColor: this.color() });
+      const m = await this.ws.enter('room:join', { code, name: this.name().trim(), avatarColor: this.color() });
       await this.router.navigate(['/play', m.code]);
-    } catch { this.ws.error.set('No se pudo entrar a la sala'); }
+    } catch (error) {
+      this.ws.error.set(error instanceof Error
+        ? error.message
+        : 'No se pudo conectar. Revisa tu internet e inténtalo otra vez.');
+    }
     finally { this.busy.set(false); }
   }
 
@@ -103,7 +113,9 @@ export class LobbyComponent {
       if (this.name().trim()) localStorage.setItem('chak.name', this.name().trim());
       const m = await this.ws.enter('room:create', {});
       await this.router.navigate(['/host', m.code]);
-    } catch { this.ws.error.set('No se pudo crear la sala'); }
+    } catch (error) {
+      this.ws.error.set(error instanceof Error ? error.message : 'No se pudo crear la sala');
+    }
     finally { this.busy.set(false); }
   }
 
