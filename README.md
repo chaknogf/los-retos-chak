@@ -91,10 +91,20 @@ fly deploy --remote-only
 
 Todo está ajustado al plan **Hobby** (gratis): sitio estático Angular, sin Vercel Functions, sin regiones ni opciones de pago, y sin variables de entorno obligatorias.
 
-1. Importar el repositorio en Vercel (cuenta personal; Hobby no admite repos de organizaciones) → *Add New Project* → **Root Directory: `apps/web`**.
-2. `apps/web/vercel.json` fija todo automáticamente: `framework: "angular"`, `outputDirectory: "dist/browser"`, `installCommand: "pnpm install --frozen-lockfile"` y `buildCommand: "pnpm build"` (solo **pnpm**, obedece `packageManager: pnpm@12.16.1` y `engines.node: 22.x`), más el rewrite a `index.html` para `/host/:code` y `/play/:code`.
-3. **No hace falta configurar `NG_APP_WS_URL`**: `apps/web/env.mjs` detecta `VERCEL` en el build y apunta por defecto a `https://los-retos-chak.fly.dev`. Solo configúrala si usas otro dominio de backend.
-4. El build tarda ~3 s con 2 vCPU / 8 GB (muy por debajo del límite de 45 min de Hobby) y genera ~102 kB transferidos. Hobby permite 1 build a la vez y hasta 100 deploys/día; no se usan funciones ni build personalizado.
+**Despliegue ya configurado**: <https://web-rosy-zeta-88.vercel.app> (proyecto `web` en la cuenta personal `chak's projects`, plan Hobby, rama de producción `main`, integración con GitHub conectada: cada push a `main` despliega automáticamente).
+
+Ajustes del proyecto en Vercel:
+- **Root Directory**: `apps/web` (y *Include source files outside of the Root Directory* desactivado).
+- **Node.js**: `22.x`; Build Command `pnpm build`, Install Command `pnpm install --frozen-lockfile`, Output Directory `dist/browser` (todo en `apps/web/vercel.json`, solo **pnpm**).
+- **Deployment Protection**: desactivada (`Vercel Authentication: off`) para que cualquier jugador pueda abrir el QR sin iniciar sesión en Vercel.
+- **Sin variables de entorno obligatorias**: `apps/web/env.mjs` detecta `VERCEL` en el build y escribe `https://los-retos-chak.fly.dev` en `src/env.ts`. Solo configura `NG_APP_WS_URL` si cambias el backend.
+- Build en máquina `basic` (2 vCPU / 8 GB, ~16 s incluyendo cola) y ~102 kB transferidos, dentro de los límites de Hobby.
+
+Para volver a desplegar manualmente desde la raíz del repo (mantiene `rootDirectory = apps/web`):
+
+```bash
+pnpm dlx vercel@latest deploy --prod --yes --project web
+```
 
 > Nota: para que el websocket funcione desde cualquier URL `*.vercel.app` (producción y previews), Fly ya tiene `https://*.vercel.app` en `ORIGINS`. No hay que editar nada al cambiar de dominio de Vercel.
 
