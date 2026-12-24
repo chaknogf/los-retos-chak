@@ -78,6 +78,7 @@ export function start(r: Room, mode: GameMode) {
   r.players.forEach(p => { p.isEliminatedInRound = false });
   r.phase = mode;
   r.paused = false;
+  r.pendingMode = undefined;
   r.game = null;
   r.activeMinigameState = null;
   r.secret = null;

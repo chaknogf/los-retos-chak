@@ -11,7 +11,7 @@ export type RiddleMode = 'buzzer' | 'mc' | 'text';
 export type JokeSource = 'propio' | 'sugerir';
 export type ResolveOutcome = 'completado' | 'fallido' | 'omitido';
 export type PairResult = 'match' | 'trap' | 'miss';
-export type RouletteSegment = 'penitencia' | 'premio' | 'chiste' | 'pandora';
+export type RouletteSegment = 'penitencia' | 'premio' | 'chiste' | 'pandora' | 'trivia';
 
 export interface Player {
   id: string;
@@ -66,6 +66,7 @@ export interface Room {
   history: string[];
   paused: boolean;
   multiplier: number;
+  pendingMode?: GameMode;
   rules?: string[];
   game: any;   // estado público del minijuego (puede incluir secretos del servidor; usar sanitize)
   secret: any; // NUNCA se emite
@@ -85,6 +86,7 @@ export interface PublicRoomState {
   history: string[];
   paused: boolean;
   multiplier: number;
+  pendingMode?: GameMode;
   rules?: string[];
   serverTimestamp: number;
 }
@@ -94,6 +96,7 @@ export interface Penitencia { id: string; text: string; level: Level; requiresHo
 export interface Premio { id: string; text: string; points: number; effect: string | null }
 export interface Chiste { id: string; text: string }
 export interface Adivinanza { id: string; prompt: string; answer: string; options: string[] }
+export interface TriviaQuestion { id: string; question: string; answer: string }
 export interface PandoraEvent { id: string; text: string; effect: string; rule: string }
 export interface CardFace { icon: string; color: string; rotate: number; badge: string; border: string; scale: number; pattern: string }
 export interface MemoryCardDef { key: string; label: string; normal: CardFace; impostor: CardFace }
@@ -108,6 +111,9 @@ export interface ClientToServerEvents {
   'host:config_update': (data: Partial<CycleConfig>) => void;
   'host:start_cycle': (data?: {}) => void;
   'host:next_mode': (data?: {}) => void;
+  'host:prepare_mode': (data: { mode: GameMode }) => void;
+  'host:start_mode': (data: { mode: GameMode }) => void;
+  'host:cancel_mode': (data?: {}) => void;
   'host:chaos': (data?: {}) => void;
   'host:pause': (data?: {}) => void;
   'host:resume': (data?: {}) => void;
@@ -118,11 +124,13 @@ export interface ClientToServerEvents {
   'roulette:spin': (data?: {}) => void;
   'roulette:joke': (data: { source: JokeSource }) => void;
   'roulette:resolve': (data: { outcome: ResolveOutcome }) => void;
+  'roulette:trivia_key': (data?: {}) => void;
 
   'riddle:start': (data: { mode: RiddleMode }) => void;
   'riddle:buzz': (data?: {}) => void;
   'riddle:answer': (data: { value: string }) => void;
   'riddle:judge': (data: { ok: boolean }) => void;
+  'riddle:answer_key': (data?: {}) => void;
 
   'potato:start': (data?: {}) => void;
   'potato:pass': (data?: { gesture?: 'swipe' | 'shake' | 'button' }) => void;
@@ -146,8 +154,10 @@ export interface ServerToClientEvents {
 
   'roulette:result': (data: any) => void;
   'roulette:resolve': (data: any) => void;
+  'roulette:trivia_host': (data: { answer: string; playerId: string }) => void;
   'riddle:start': (data: any) => void;
   'riddle:reveal': (data: any) => void;
+  'riddle:host_answer': (data: { answer: string; id: string }) => void;
   'potato:tick': (data: any) => void;
   'potato:stop': (data: any) => void;
   'redgreen:signal': (data: any) => void;

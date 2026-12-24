@@ -43,27 +43,27 @@ Verificaciones:
 
 ```bash
 pnpm typecheck      # tsc --noEmit del servidor
-pnpm test           # 7 suites de aceptación con 6+ clientes concurrentes
+  pnpm test           # 11 suites de aceptación con 6+ clientes concurrentes
 pnpm build          # build de producción de Angular
 ```
 
 ## Autoridad del servidor y contrato WebSocket
 
-El servidor mantiene `Map<roomCode, RoomState>` con TTL de 2 h sin actividad, `/health` y rate limiting por socket y por evento. **Nunca** se emiten `secret`, `sessionToken`, `sid`, `isImpostor`, cartas de otros jugadores antes de `memory:reveal_pair` ni la respuesta de una adivinanza antes de `riddle:reveal`. Los temporizadores pasan por `schedule()`/`setPaused()` para que la pausa del anfitrión compense `game.at` / `game.endsAt`.
+El servidor mantiene `Map<roomCode, RoomState>` con TTL de 2 h sin actividad, `/health` y rate limiting por socket y por evento. **Nunca** se emiten `secret`, `sessionToken`, `sid`, `isImpostor` ni cartas de otros jugadores antes de `memory:reveal_pair`. Las respuestas de Adivinanzas y Trivia de la ruleta se envían antes del juicio únicamente al socket del anfitrión (`riddle:host_answer`, `roulette:trivia_host`); no forman parte del estado público. Los temporizadores pasan por `schedule()`/`setPaused()` para que la pausa del anfitrión compense `game.at` / `game.endsAt`.
 
 Eventos principales:
 
 | Cliente → Servidor | Servidor → Cliente |
 | --- | --- |
 | `room:create`, `room:join`, `room:reconnect`, `room:leave` | `room:state`, `room:error`, `memory:deal`, `memory:turn`, `memory:reveal_pair` |
-| `host:start_cycle`, `host:next_mode`, `host:config_update`, `host:chaos`, `host:pause`, `host:resume`, `host:show_scoreboard`, `host:back_to_lobby`, `host:override_score` | `roulette:spin`, `riddle:start`, `riddle:reveal`, `potato:tick`, `potato:stop`, `redgreen:signal`, `redgreen:eliminated`, `redgreen:finish`, `player:eliminated` |
-| `roulette:spin`, `roulette:joke`, `roulette:resolve` | |
-| `riddle:start`, `riddle:buzz`, `riddle:answer`, `riddle:judge` | |
+| `host:start_cycle`, `host:next_mode`, `host:prepare_mode`, `host:start_mode`, `host:cancel_mode`, `host:config_update`, `host:chaos`, `host:pause`, `host:resume`, `host:show_scoreboard`, `host:back_to_lobby`, `host:override_score` | `roulette:spin`, `roulette:result`, `roulette:resolve`, `roulette:trivia_host`, `riddle:start`, `riddle:reveal`, `riddle:host_answer`, `potato:tick`, `potato:stop`, `redgreen:signal`, `redgreen:eliminated`, `redgreen:finish`, `player:eliminated` |
+| `roulette:spin`, `roulette:joke`, `roulette:resolve`, `roulette:trivia_key` | |
+| `riddle:start`, `riddle:buzz`, `riddle:answer`, `riddle:judge`, `riddle:answer_key` | |
 | `potato:start`, `potato:pass`, `potato:pause`, `potato:resume`, `potato:stop` | |
 | `redgreen:start`, `redgreen:moved` | |
 | `memory:start`, `memory:peek`, `memory:pick` | |
 
-Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.json`, `chistes.json`, `adivinanzas.json`, `pandora.json` y `memory_cards.json` (variantes normales y sutiles del impostor).
+Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.json`, `chistes.json`, `adivinanzas.json`, `trivia.json` (36 preguntas de ciencia, geografía, historia, arte y deportes), `pandora.json` y `memory_cards.json` (variantes normales y sutiles del impostor).
 
 ## Despliegue de Fly.io usando GitHub (recomendado)
 
@@ -116,8 +116,11 @@ pnpm dlx vercel@latest deploy --prod --yes --project web
 3. Papa caliente: rechazo de pase de quien no es portador, desconexión abrupta del portador, pausa y explosión.
 4. Luz roja: ventana de gracia y eliminación por movimiento tras ella.
 5. Memoria social: privacidad de cartas, `memory:peek`, match/trampa y rotación de turno si se desconecta quien elige.
-6. Adivinanzas: buzzer bloquea a los demás y el anfitrión juzga.
+6. Adivinanzas: buzzer bloquea a los demás; la respuesta se entrega solo al anfitrión antes de juzgar.
 7. CORS: dominios de producción y preview de Vercel Hobby (`https://*.vercel.app`) y rechazo de orígenes ajenos.
+8. Ruleta: volver a girar sincroniza el estado; la respuesta de Trivia solo la recibe el anfitrión y acertar transfiere los puntos positivos del grupo.
+9. Inicio de ronda: el servidor deja el juego pendiente hasta que el anfitrión confirma después de leer/escuchar las instrucciones.
+10. Todo o Nada: fallar vacía únicamente el marcador del participante que contestó mal.
 
 ## Estructura
 
@@ -136,4 +139,8 @@ apps/web/src/app/shared/components/chak-pixel-face/  # cara OLED pixelada (7 emo
 `app-chak-pixel-face` dibuja en un `<canvas>` de 24×24 píxeles (`image-rendering: pixelated`, ~12 fps, sin assets) una pantalla OLED de cejas, ojos y boca con 7 emociones: `idle`, `talking` (visemes + onda de sonido), `laugh`, `love`, `shy`, `serious` y `shock`. La emoción se deriva en `app.ts` del estado autoritativo (`room:state` / `activeMinigameState`) y de reacciones puntuales (`roulette:result`, `potato:stop`, `redgreen:signal`, `memory:reveal_pair`, `player:eliminated`, `riddle:reveal`). Respeta `prefers-reduced-motion` y pausa el bucle cuando la pestaña está oculta. Sustituye al SVG estático `public/villana.svg`.
 
 Al entrar un jugador nuevo a la sala, el anfitrión y los demás participantes ven un diálogo central «Bienvenido a los juegos» con la lista en vivo de participantes conectados. El jugador que acaba de entrar también ve el diálogo; puede cerrarlo o se cierra automáticamente tras unos segundos.
+
+El anfitrión puede elegir directamente uno de los cinco minijuegos. Cada selección deja la sala en una introducción previa con cómo jugar, cómo se premia y qué se pierde; la voz española del navegador la lee antes de que el servidor inicie la ronda. En navegadores sin voz, el texto queda visible y el anfitrión puede iniciar manualmente. Las rondas de rotación automática también se detienen en esa introducción hasta que el anfitrión la lea y las inicie.
+
+La ruleta incluye «🧠 Todo o Nada»: se lee una pregunta de trivia en voz alta. El anfitrión recibe la respuesta correcta de forma privada y juzga; si el participante acierta, roba todos los puntos positivos de los demás, y si falla, su marcador queda en cero. Los chistes sugeridos se renovaron con una selección familiar de juegos de palabras y humor breve.
 # los-retos-chak

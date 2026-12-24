@@ -1,4 +1,4 @@
-import { Component, OnDestroy, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import QR from 'qrcode';
 import { WsService } from '../../core/ws.service';
@@ -14,6 +14,39 @@ const MODES: { id: GameMode; label: string }[] = [
   { id: 'redgreen', label: '🗿 Rojo/Verde' },
   { id: 'memory', label: '🃏 Memoria' },
 ];
+
+const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string; voice: string }> = {
+  roulette: {
+    how: 'La ruleta elige al participante y el reto. El anfitrión confirma si se cumplió.',
+    reward: 'Penitencias y chistes cumplidos dan 1 punto; los premios y Pandora aplican su efecto.',
+    loss: 'Si se falla u omite, no se gana el punto. En Todo o Nada, acertar roba todos los puntos positivos del grupo; fallar deja al participante en cero.',
+    voice: 'La ruleta elige quién juega y su reto. El anfitrión juzga si se cumple. Si cae Todo o Nada, una respuesta correcta roba los puntos positivos del grupo; una incorrecta deja al participante sin puntos.',
+  },
+  riddle: {
+    how: 'Resuelve la pregunta. En modo buzzer, pulsa primero y responde en voz alta; en los otros modos, contesta en pantalla.',
+    reward: 'Las respuestas correctas dan 1 punto, salvo la puntuación de premios. En buzzer, el anfitrión juzga.',
+    loss: 'Un buzzer incorrecto puede restar 1 punto según la configuración; si se acaba el tiempo, no hay premio.',
+    voice: 'Resuelve la adivinanza. En modo buzzer, pulsa primero y contesta en voz alta para que el anfitrión juzgue. En los otros modos, responde en pantalla. Las respuestas correctas suman un punto; un buzzer incorrecto puede restar uno.',
+  },
+  potato: {
+    how: 'Pasa el teléfono rápido; puedes usar el botón o los gestos habilitados. La papa acelera con cada pase.',
+    reward: 'Quienes sobreviven siguen en la ronda.',
+    loss: 'Quien tenga la papa cuando explote queda eliminado de la ronda y pierde 1 punto; un escudo lo protege.',
+    voice: 'Pasa el teléfono rápido usando el botón o los gestos habilitados. La papa acelera con cada pase. Quien la tenga cuando explote queda eliminado y pierde un punto; un escudo puede protegerlo.',
+  },
+  redgreen: {
+    how: 'Muévete cuando la luz esté verde y quédate completamente quieto cuando esté roja.',
+    reward: 'Quienes llegan al final sin ser detectados ganan 1 punto.',
+    loss: 'Moverse durante la luz roja te elimina de la ronda y te quita la oportunidad de ganar el punto; hay una breve ventana de gracia.',
+    voice: 'Muévete con la luz verde y quédate quieto con la luz roja. Quienes llegan al final ganan un punto. Si te detectan moviéndote en rojo, quedas eliminado y pierdes la oportunidad de ganar; hay una pequeña ventana de gracia.',
+  },
+  memory: {
+    how: 'En tu turno, elige a otro participante y compara las cartas reveladas.',
+    reward: 'Una pareja correcta da 1 punto a ambos. Los efectos especiales se anuncian al revelarse.',
+    loss: 'Elegir la carta impostora puede eliminarte y restarte 1 punto.',
+    voice: 'En tu turno, elige a otro participante para revelar y comparar sus cartas. Una pareja correcta da un punto a ambos. Cuidado con la carta impostora: puede eliminarte y hacerte perder un punto.',
+  },
+};
 
 @Component({
   selector: 'app-host',
@@ -82,23 +115,55 @@ const MODES: { id: GameMode; label: string }[] = [
         @if (s.rules) { <div class="panel rules">@for (r of s.rules; track r) { <div>✦ {{ r }}</div> }</div> }
         @if (s.multiplier > 1) { <div class="mult">⚡ MULTIPLICADOR ×{{ s.multiplier }}</div> }
 
-        <div class="controls">
-          @if (s.phase === 'lobby' || s.phase === 'scoreboard') {
-            <button class="hot" (click)="ws.send('host:start_cycle')">🚀 Empezar ciclo</button>
-          } @else {
-            <button (click)="ws.send('host:next_mode')">Siguiente reto →</button>
+        @if (s.pendingMode; as pending) {
+          @if (introMode(); as mode) {
+            <section class="panel intro-card" aria-labelledby="round-intro-title">
+              <span class="intro-kicker">ANTES DE EMPEZAR · {{ modeLabel(mode) }}</span>
+              <h2 id="round-intro-title">Así se juega esta ronda</h2>
+              <p><strong>Cómo se juega:</strong> {{ guide(mode).how }}</p>
+              <p><strong>Cómo se premia:</strong> {{ guide(mode).reward }}</p>
+              <p><strong>Qué se pierde:</strong> {{ guide(mode).loss }}</p>
+              @if (reading()) {
+                <p class="reading" aria-live="polite">🔊 Chak está leyendo las instrucciones…</p>
+              } @else if (voiceUnavailable()) {
+                <p class="voice-error" role="status">No se pudo reproducir la voz. Las instrucciones están visibles arriba.</p>
+                <div class="grid">
+                  <button class="alt" (click)="readAndStart(mode)">🔊 Intentar leer otra vez</button>
+                  <button class="hot" (click)="startPending(mode)">Empezar sin voz</button>
+                </div>
+              } @else {
+                <button class="hot" (click)="readAndStart(mode)">🔊 Leer instrucciones y empezar</button>
+              }
+              <button class="alt" (click)="cancelMode()">Cancelar y volver</button>
+            </section>
           }
-          <div class="grid">
-            <button class="alt" (click)="ws.send('host:chaos')">🎲 Caos Chak</button>
-            <button class="alt" (click)="ws.send(s.paused ? 'host:resume' : 'host:pause')">
-              {{ s.paused ? '▶ Reanudar' : '⏸ Pausar' }}
-            </button>
+        } @else {
+          <div class="controls">
+            @if (s.phase === 'lobby' || s.phase === 'scoreboard') {
+              <button class="hot" (click)="ws.send('host:start_cycle')">🚀 Empezar ciclo</button>
+            } @else {
+              <button (click)="ws.send('host:next_mode')">Siguiente reto del ciclo →</button>
+            }
+            <div class="grid">
+              <button class="alt" (click)="ws.send('host:chaos')">🎲 Caos Chak</button>
+              <button class="alt" (click)="ws.send(s.paused ? 'host:resume' : 'host:pause')">
+                {{ s.paused ? '▶ Reanudar' : '⏸ Pausar' }}
+              </button>
+            </div>
+            <section class="panel picker" aria-labelledby="picker-title">
+              <h3 id="picker-title">O elige directamente el minijuego</h3>
+              <div class="game-choices">
+                @for (m of modes; track m.id) {
+                  <button class="alt" (click)="chooseMode(m.id)">{{ m.label }}</button>
+                }
+              </div>
+            </section>
+            <div class="grid">
+              <button class="alt" (click)="ws.send('host:show_scoreboard')">🏆 Marcador</button>
+              <button class="alt" (click)="ws.send('host:back_to_lobby')">↩ Lobby</button>
+            </div>
           </div>
-          <div class="grid">
-            <button class="alt" (click)="ws.send('host:show_scoreboard')">🏆 Marcador</button>
-            <button class="alt" (click)="ws.send('host:back_to_lobby')">↩ Lobby</button>
-          </div>
-        </div>
+        }
 
         <app-game-view />
 
@@ -139,6 +204,18 @@ const MODES: { id: GameMode; label: string }[] = [
     .chips{display:flex;flex-wrap:wrap;gap:6px}
     .chip{padding:8px 10px;font-size:.8rem;background:#1b0b2e;color:#fff;border:2px solid transparent}
     .chip.on{border-color:var(--lime)}
+    .picker{text-align:left}
+    .picker h3{margin:0 0 10px;font-size:1rem}
+    .game-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .game-choices button{padding:10px 8px;font-size:.88rem}
+    .intro-card{text-align:left;border:2px solid #38f2d277;box-shadow:0 0 28px #38f2d21a}
+    .intro-kicker{display:block;color:#38f2d2;font-size:.7rem;font-weight:900;letter-spacing:.14em}
+    .intro-card h2{margin:5px 0 12px}
+    .intro-card p{margin:8px 0;font-size:.9rem;line-height:1.45}
+    .intro-card strong{color:var(--lime)}
+    .intro-card .reading{text-align:center;color:#38f2d2;font-weight:900}
+    .intro-card .voice-error{color:#ffd166}
+    .intro-card>button{margin-top:8px}
     .rules{border:1px solid #a855f7;font-size:.9rem;display:flex;flex-direction:column;gap:4px}
     .mult{background:var(--sun);color:#1b0b2e;font-weight:900;border-radius:14px;padding:8px}
     .score{text-align:left} .score h3{margin:0 0 8px}
@@ -157,7 +234,11 @@ export class HostComponent implements OnDestroy {
   qr = signal('');
   configOpen = signal(false);
   modes = MODES;
+  introMode = computed(() => this.ws.state()?.pendingMode ?? null);
+  reading = signal(false);
+  voiceUnavailable = signal(false);
   private lastPhase = '';
+  private speakToken = 0;
 
   authorized() { return this.ws.isHost() && this.route.snapshot.paramMap.get('code')?.toUpperCase() === this.ws.me()?.code; }
 
@@ -177,8 +258,60 @@ export class HostComponent implements OnDestroy {
     });
     void this.wake.request();
   }
-  ngOnDestroy() { void this.wake.release(); }
+  ngOnDestroy() {
+    this.speakToken++;
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+    void this.wake.release();
+  }
 
+  chooseMode(mode: GameMode) {
+    this.voiceUnavailable.set(false);
+    this.ws.send('host:prepare_mode', { mode });
+    // El gesto del anfitrión permite que navegadores móviles inicien la voz.
+    this.readAndStart(mode);
+  }
+  guide(mode: GameMode) { return ROUND_GUIDES[mode]; }
+  modeLabel(mode: GameMode) { return MODES.find(m => m.id === mode)?.label ?? mode; }
+  readAndStart(mode: GameMode) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      this.voiceUnavailable.set(true);
+      this.reading.set(false);
+      return;
+    }
+
+    const token = ++this.speakToken;
+    window.speechSynthesis.cancel();
+    const guide = ROUND_GUIDES[mode];
+    const utterance = new SpeechSynthesisUtterance(
+      `${this.modeLabel(mode)}. Cómo se juega. ${guide.how} Cómo se premia. ${guide.reward} Qué se pierde. ${guide.loss}`,
+    );
+    utterance.lang = 'es-MX';
+    utterance.rate = 0.94;
+    utterance.onend = () => {
+      if (token === this.speakToken) this.startPending(mode);
+    };
+    utterance.onerror = event => {
+      if (token !== this.speakToken || event.error === 'canceled') return;
+      this.reading.set(false);
+      this.voiceUnavailable.set(true);
+    };
+    this.reading.set(true);
+    this.voiceUnavailable.set(false);
+    window.speechSynthesis.speak(utterance);
+  }
+  startPending(mode: GameMode) {
+    this.speakToken++;
+    this.reading.set(false);
+    this.voiceUnavailable.set(false);
+    this.ws.send('host:start_mode', { mode });
+  }
+  cancelMode() {
+    this.speakToken++;
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+    this.reading.set(false);
+    this.voiceUnavailable.set(false);
+    this.ws.send('host:cancel_mode');
+  }
   set(key: keyof CycleConfig, value: any) { this.ws.send('host:config_update', { [key]: value }); }
   toggleMode(c: CycleConfig, mode: GameMode) {
     const has = c.cycle.includes(mode);

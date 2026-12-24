@@ -243,9 +243,17 @@ test('Memoria social: privacidad de cartas, match/trap y turno ante desconexión
 test('Adivinanzas: buzzer bloquea a los demás y el host juzga', async () => {
   const { host, players } = await makeRoom(6);
   const started = once(host, 'riddle:start');
+  const hostAnswerPromise = once<any>(host, 'riddle:host_answer');
+  let answerLeaked = false;
+  players.forEach(p => p.on('riddle:host_answer', () => { answerLeaked = true; }));
   host.emit('riddle:start', { mode: 'buzzer' });
   await started;
+  const hostAnswer = await hostAnswerPromise;
+  assert.ok(hostAnswer.answer);
   const st = await waitState(host, s => s.phase === 'riddle' && !!s.activeMinigameState);
+  assert.equal(st.activeMinigameState.answer, undefined);
+  await wait(100);
+  assert.equal(answerLeaked, false, 'la respuesta antes del juicio solo llega al anfitrión');
   players[0].emit('riddle:buzz');
   players[1].emit('riddle:buzz');
   const locked = await waitState(host, s => !!s.activeMinigameState?.buzzedId);
@@ -255,3 +263,70 @@ test('Adivinanzas: buzzer bloquea a los demás y el host juzga', async () => {
   assert.ok(rev.answer);
   assert.deepEqual(rev.winners, [locked.activeMinigameState.buzzedId]);
 });
+
+test('Ruleta: repetir gira actualiza estado; trivia entrega clave solo al host y aplica Todo o Nada', async () => {
+  const { host, players, pids } = await makeRoom(6);
+  let leakedKey = false;
+  players.forEach(p => p.on('roulette:trivia_host', () => { leakedKey = true; }));
+  const hostKey = once<any>(host, 'roulette:trivia_host');
+
+  const spinUntilTrivia = async () => {
+    for (let attempt = 0; attempt < 36; attempt++) {
+      const resultPromise = once<any>(host, 'roulette:result');
+      host.emit('roulette:spin');
+      const result = await resultPromise;
+      const state = await waitState(host, s =>
+        s.phase === 'roulette' && s.activeMinigameState?.seed === result.seed);
+      assert.equal(state.activeMinigameState.segment, result.segment);
+      if (result.segment === 'trivia') return { result, state };
+      const done = once<any>(host, 'roulette:resolve');
+      host.emit('roulette:resolve', { outcome: 'omitido' });
+      await done;
+      await wait(160); // respeta el límite de eventos por segundo del servidor
+    }
+    throw new Error('La ruleta no seleccionó trivia tras 36 intentos');
+  };
+
+  const { state } = await spinUntilTrivia();
+  const key = await hostKey;
+  assert.ok(key.answer);
+  assert.equal(key.playerId, state.activeMinigameState.playerId);
+  assert.equal(state.activeMinigameState.card.answer, undefined);
+  assert.equal(JSON.stringify(state.activeMinigameState).includes(key.answer), false);
+  await wait(100);
+  assert.equal(leakedKey, false, 'la clave de respuesta solo llega al anfitrión');
+
+  const targetId = state.activeMinigameState.playerId;
+  const scores = new Map(pids.map((id, i) => [id, i + 1]));
+  for (const [id, score] of scores) host.emit('host:override_score', { playerId: id, delta: score });
+  const scored = await waitState(host, s => s.players.every((p: any) => p.score === scores.get(p.id)));
+  const expected = [...scores.values()].reduce((sum, score) => sum + score, 0);
+
+  const settled = once<any>(host, 'roulette:resolve');
+  host.emit('roulette:resolve', { outcome: 'completado' });
+  await settled;
+  const after = await waitState(host, s => s.activeMinigameState?.done === true &&
+    s.activeMinigameState?.segment === 'trivia');
+  assert.equal(after.players.find((p: any) => p.id === targetId).score, expected);
+  assert.ok(after.players.filter((p: any) => p.id !== targetId).every((p: any) => p.score === 0));
+}, { timeout: 30000 });
+
+test('El anfitrión elige minijuego y el servidor espera la confirmación tras las instrucciones', async () => {
+  const { host } = await makeRoom(3);
+  host.emit('host:prepare_mode', { mode: 'roulette' });
+  const pending = await waitState(host, s => s.pendingMode === 'roulette');
+  assert.equal(pending.phase, 'lobby');
+  assert.equal(pending.paused, true);
+
+  let error = '';
+  host.on('room:error', (e: any) => { error = e.message; });
+  host.emit('host:start_mode', { mode: 'memory' });
+  await wait(100);
+  assert.match(error, /instrucciones/i);
+  assert.equal(latest.get(host).phase, 'lobby');
+
+  host.emit('host:start_mode', { mode: 'roulette' });
+  const started = await waitState(host, s => s.phase === 'roulette' && !!s.activeMinigameState?.segment);
+  assert.equal(started.pendingMode, undefined);
+  assert.equal(started.paused, false);
+}, { timeout: 15000 });

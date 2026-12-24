@@ -1,10 +1,10 @@
 import { randomInt } from 'node:crypto';
 import type { Room, Player, JokeSource, ResolveOutcome, RouletteSegment } from '../types';
 import { C } from '../data';
-import { io } from '../rooms/roomManager';
+import { io, sync } from '../rooms/roomManager';
 import { pick, fresh, live, connected, byId, award, end } from './common';
 
-const SEGMENTS: RouletteSegment[] = ['penitencia', 'premio', 'chiste', 'pandora'];
+const SEGMENTS: RouletteSegment[] = ['penitencia', 'premio', 'chiste', 'pandora', 'trivia'];
 const DURATION_MS = 4000;
 
 export function spin(r: Room) {
@@ -15,8 +15,8 @@ export function spin(r: Room) {
   const g: any = {
     playerId: p.id, segment,
     seed: randomInt(1e9),
-    // 4 segmentos de 90°, centro del segmento + pequeña variación interna
-    angle: 1800 + i * 90 + 14 + randomInt(62),
+    // 5 segmentos de 72°, aterriza dentro del segmento elegido
+    angle: 1800 + i * 72 + 14 + randomInt(45),
     durationMs: DURATION_MS,
     serverTimestamp: Date.now(),
     endsAt: Date.now() + DURATION_MS,
@@ -31,10 +31,26 @@ export function spin(r: Room) {
   } else if (segment === 'pandora') {
     g.card = fresh(r, C.pandora);
     if (g.card.rule) r.rules = [g.card.rule];
+  } else if (segment === 'trivia') {
+    const question = fresh(r, C.trivia);
+    g.card = { id: question.id, text: question.question };
+    // La respuesta nunca forma parte del estado público; se entrega solo al anfitrión.
+    r.secret = { rouletteTriviaAnswer: question.answer };
   }
   r.game = g;
   r.activeMinigameState = g;
   io.to(r.code).emit('roulette:result', { ...g });
+  sync(r);
+  if (segment === 'trivia') sendTriviaKey(r);
+}
+
+/** Reenvía la clave privada si el anfitrión abre o reconecta durante una trivia. */
+export function sendTriviaKey(r: Room) {
+  const g = r.game;
+  const answer = r.secret?.rouletteTriviaAnswer;
+  if (r.phase === 'roulette' && g?.segment === 'trivia' && !g.done && answer && r.hostSessionId) {
+    io.to(r.hostSessionId).emit('roulette:trivia_host', { answer, playerId: g.playerId });
+  }
 }
 
 export function joke(r: Room, p: Player, source: JokeSource) {
@@ -46,6 +62,28 @@ export function joke(r: Room, p: Player, source: JokeSource) {
   r.activeMinigameState = g;
 }
 
+/** Aplica el riesgo de Todo o Nada; solo el servidor decide y modifica marcadores. */
+export function settleTrivia(r: Room, p: Player, correct: boolean): string {
+  if (!correct) {
+    const lost = Math.max(0, p.score);
+    p.score = 0;
+    p.streak = 0;
+    return `${p.name} falló y perdió ${lost} puntos`;
+  }
+
+  let stolen = 0;
+  for (const other of r.players) {
+    if (other.id === p.id || other.score <= 0) continue;
+    stolen += other.score;
+    other.score = 0;
+  }
+  p.score += stolen;
+  p.streak++;
+  return stolen
+    ? `${p.name} acertó y robó ${stolen} puntos al grupo`
+    : `${p.name} acertó, pero no había puntos para robar`;
+}
+
 export function resolve(r: Room, outcome: ResolveOutcome) {
   const g = r.game;
   const p = g && byId(r, g.playerId);
@@ -54,7 +92,9 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
   let summary = '';
 
   if (outcome === 'completado') {
-    if (g.segment === 'penitencia') {
+    if (g.segment === 'trivia') {
+      summary = settleTrivia(r, p, true);
+    } else if (g.segment === 'penitencia') {
       award(r, p, 1, 'standard');
       summary = `${p.name} cumplió la penitencia (+1)`;
     } else if (g.segment === 'chiste') {
@@ -126,7 +166,11 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
       }
     }
   } else if (outcome === 'fallido') {
-    summary = `${p.name} no completó el reto`;
+    if (g.segment === 'trivia') {
+      summary = settleTrivia(r, p, false);
+    } else {
+      summary = `${p.name} no completó el reto`;
+    }
   } else {
     summary = `${p.name} omitió el reto`;
   }

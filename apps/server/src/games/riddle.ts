@@ -23,11 +23,21 @@ export function riddleStart(r: Room, mode: RiddleMode) {
   r.game = g;
   r.activeMinigameState = g;
   io.to(r.code).emit('riddle:start', { ...g });
+  sendAnswerToHost(r);
   schedule(r, TIMER_MS, () => {
     if (mode === 'buzzer') reveal(r, []);
     else scoreAnswers(r);
   });
   sync(r);
+}
+
+/** La solución se entrega solo al anfitrión para juzgar respuestas en voz alta. */
+export function sendAnswerToHost(r: Room) {
+  const answer = r.secret?.answer;
+  const id = r.game?.id;
+  if (r.phase === 'riddle' && id && answer && !r.game.done && r.hostSessionId) {
+    io.to(r.hostSessionId).emit('riddle:host_answer', { answer, id });
+  }
 }
 
 function reveal(r: Room, winners: string[]) {

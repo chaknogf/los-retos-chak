@@ -43,6 +43,7 @@ export interface PublicRoomState {
   history: string[];
   paused: boolean;
   multiplier: number;
+  pendingMode?: GameMode;
   rules?: string[];
   serverTimestamp: number;
 }

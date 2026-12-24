@@ -151,6 +151,8 @@ io.on('connection', (s: Socket) => {
       r.hostSessionId = s.id;
       enter(r);
       ack({ host: true, code: r.code });
+      G.sendTriviaKey(r);
+      G.sendAnswerToHost(r);
       return M.sync(r);
     }
     const p = r.players.find(x => x.sessionToken === d.token);
@@ -194,14 +196,39 @@ io.on('connection', (s: Socket) => {
     M.sync(r);
   };
 
+  const prepareMode = (r: Room, mode: GameMode) => {
+    if (!['roulette', 'riddle', 'potato', 'redgreen', 'memory'].includes(mode)) {
+      throw new Error('Minijuego no válido');
+    }
+    const cycleIndex = r.config.cycle.indexOf(mode);
+    if (cycleIndex >= 0) r.config.cycleIndex = cycleIndex;
+    M.setPaused(r, true);
+    r.pendingMode = mode;
+    M.sync(r);
+  };
+
   host('host:start_cycle', r => {
     r.config.cycleIndex = 0;
-    playMode(r, M.cycleMode(r, 0));
+    prepareMode(r, M.cycleMode(r, 0));
   });
-  host('host:next_mode', r => playMode(r, M.cycleMode(r, r.config.cycleIndex + 1)));
+  host('host:next_mode', r => prepareMode(r, M.cycleMode(r, r.config.cycleIndex + 1)));
+  host('host:prepare_mode', (r, d) => prepareMode(r, d.mode));
+  host('host:start_mode', (r, d) => {
+    if (!r.pendingMode || r.pendingMode !== d.mode) throw new Error('Primero selecciona un minijuego y escucha sus instrucciones');
+    playMode(r, d.mode);
+  });
+  host('host:cancel_mode', r => {
+    r.pendingMode = undefined;
+    M.setPaused(r, false);
+    M.sync(r);
+  });
   host('host:chaos', r => G.chaos(r));
   host('host:pause', r => { M.setPaused(r, true); M.sync(r); });
-  host('host:resume', r => { M.setPaused(r, false); M.sync(r); });
+  host('host:resume', r => {
+    r.pendingMode = undefined;
+    M.setPaused(r, false);
+    M.sync(r);
+  });
   host('host:override_score', (r, d) => {
     const p = r.players.find(x => x.id === d.playerId);
     if (p && Number.isInteger(d.delta) && Math.abs(d.delta) <= 100) {
@@ -218,7 +245,10 @@ io.on('connection', (s: Socket) => {
   host('host:back_to_lobby', r => clearHostBoard(r));
 
   function clearHostBoard(r: Room) {
+    M.clearTimer(r);
+    r.pendingMode = undefined;
     r.phase = 'lobby';
+    r.paused = false;
     r.activeMinigameState = null;
     r.game = null;
     r.secret = null;
@@ -231,6 +261,7 @@ io.on('connection', (s: Socket) => {
     if (r.phase !== 'roulette') G.startMode(r, 'roulette');
     G.spin(r);
   });
+  host('roulette:trivia_key', r => G.sendTriviaKey(r));
   player('roulette:joke', (r, p, d) => {
     if (r.phase !== 'roulette') return;
     const src: JokeSource = d.source === 'sugerir' ? 'sugerir' : 'propio';
@@ -249,6 +280,7 @@ io.on('connection', (s: Socket) => {
     G.startMode(r, 'riddle');
     G.riddleStart(r, mode);
   });
+  host('riddle:answer_key', r => G.sendAnswerToHost(r));
   player('riddle:buzz', (r, p) => { if (r.phase === 'riddle') G.buzz(r, p); });
   player('riddle:answer', (r, p, d) => { if (r.phase === 'riddle') G.answer(r, p, String(d.value ?? '')); });
   host('riddle:judge', (r, d) => { if (r.phase === 'riddle') G.judge(r, d.ok === true); });

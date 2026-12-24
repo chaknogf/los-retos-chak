@@ -1,4 +1,4 @@
-import { Component, OnDestroy, inject, signal } from '@angular/core';
+import { Component, OnDestroy, effect, inject, signal } from '@angular/core';
 import { WsService } from '../../../core/ws.service';
 import { FeedbackService } from '../../../core/feedback.service';
 
@@ -11,9 +11,14 @@ import { FeedbackService } from '../../../core/feedback.service';
         <div class="top"><span class="tag">{{ modeLabel(q.mode) }}</span>
           <span class="time" [class.low]="left() < 5000">{{ (left() / 1000).toFixed(0) }}s</span></div>
         <h2>{{ q.prompt }}</h2>
-      </div>
+        </div>
+        @if (isHost() && !q.done && hostAnswer()?.id === q.id) {
+          <div class="host-answer" aria-live="polite">
+            🔒 Respuesta correcta para el anfitrión: <strong>{{ hostAnswer()?.answer }}</strong>
+          </div>
+        }
 
-      @if (!q.done) {
+        @if (!q.done) {
         @if (q.mode === 'mc') {
           <div class="stack">
             @for (o of q.options; track o) {
@@ -38,8 +43,8 @@ import { FeedbackService } from '../../../core/feedback.service';
           <button class="hot big-btn" (click)="buzz()">⚡ ¡YO!</button>
         }
         @if (q.excluded?.length && isHost()) { <p class="muted">Descartados: {{ q.excluded.length }}</p> }
-      } @else {
-        <div class="panel win"><div class="answer">💡 {{ q.answer }}</div>
+        } @else {
+        <div class="panel win"><div class="answer">💡 {{ revealedAnswer() || q.answer }}</div>
           @if (q.winners?.length) { <p>Ganaron: @for (w of q.winners; track w) { {{ ws.name(w) }} }</p> }
           @else { <p>Nadie acertó a tiempo</p> }
         </div>
@@ -55,6 +60,9 @@ import { FeedbackService } from '../../../core/feedback.service';
     .row{display:flex;gap:8px} .row input{flex:1}
     .buzz{border:2px solid var(--sun)} .win{border:2px solid var(--lime)}
     .answer{font-size:1.6rem;font-weight:800;color:var(--lime)}
+    .host-answer{margin-top:10px;padding:10px 12px;border:1px dashed #c8ff4d66;border-radius:12px;
+      background:#c8ff4d0d;text-align:left;font-size:.88rem;color:#c8ff4d}
+    .host-answer strong{color:#fff}
     .big-btn{font-size:2rem;padding:26px}
     .muted{opacity:.6;font-size:.85rem}
   `],
@@ -64,17 +72,46 @@ export class RiddleComponent implements OnDestroy {
   private feedback = inject(FeedbackService);
   left = signal(0);
   sent = signal(false);
+  hostAnswer = signal<{ id: string; answer: string } | null>(null);
+  revealedAnswer = signal('');
   private lastId = '';
+  private requestedAnswerId = '';
   private timer?: ReturnType<typeof setInterval>;
+  private removeAnswerListener = () => {};
+  private removeRevealListener = () => {};
 
   constructor() {
+    this.removeAnswerListener = this.ws.on('riddle:host_answer', data => {
+      if (this.isHost()) this.hostAnswer.set(data);
+    });
+    this.removeRevealListener = this.ws.on('riddle:reveal', data => this.revealedAnswer.set(data.answer ?? ''));
+    effect(() => {
+      const state = this.ws.state();
+      const question = state?.phase === 'riddle' ? state.activeMinigameState : null;
+      if (this.isHost() && question?.id && !question.done && question.id !== this.requestedAnswerId) {
+        this.requestedAnswerId = question.id;
+        this.ws.send('riddle:answer_key');
+      } else if (!question || question.done) {
+        this.requestedAnswerId = '';
+        this.hostAnswer.set(null);
+      }
+    });
+
     this.timer = setInterval(() => {
       const q = this.g();
-      if (q?.id !== this.lastId) { this.lastId = q?.id ?? ''; this.sent.set(false); }
+      if (q?.id !== this.lastId) {
+        this.lastId = q?.id ?? '';
+        this.sent.set(false);
+        this.revealedAnswer.set('');
+      }
       this.left.set(q && !q.done ? Math.max(0, q.endsAt - Date.now()) : 0);
     }, 250);
   }
-  ngOnDestroy() { clearInterval(this.timer); }
+  ngOnDestroy() {
+    clearInterval(this.timer);
+    this.removeAnswerListener();
+    this.removeRevealListener();
+  }
 
   g() { return this.ws.state()?.activeMinigameState; }
   isHost() { return this.ws.isHost(); }
@@ -89,5 +126,5 @@ export class RiddleComponent implements OnDestroy {
     }
   }
   buzz() { this.feedback.buzz(); this.ws.send('riddle:buzz'); }
-  next() { this.ws.send('riddle:start', { mode: this.g()?.mode === 'mc' ? 'buzzer' : 'mc' }); }
+  next() { this.ws.send('host:prepare_mode', { mode: 'riddle' }); }
 }

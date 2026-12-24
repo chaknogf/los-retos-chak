@@ -28,7 +28,7 @@ const TAUNTS: Record<string, string> = {
         <p>{{ taunt() }}</p>
       </header>
 
-      @if (ws.state()?.paused) {
+      @if (ws.state()?.paused && !ws.state()?.pendingMode) {
         <div class="pause-bar" role="status">
           <span>⏸ PAUSA</span>
           @if (ws.isHost()) {

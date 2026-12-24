@@ -66,11 +66,11 @@ export function publicGame(r: Room): any {
 
 export function sync(r: Room) {
   r.lastActivityAt = Date.now();
-  const { code, phase, roundNumber, config, paused, multiplier, history, rules } = r;
+  const { code, phase, roundNumber, config, paused, multiplier, pendingMode, history, rules } = r;
   const players: PublicPlayer[] = r.players.map(({ sessionToken, sid, ...p }) => p);
   const state: PublicRoomState = {
     code, phase, roundNumber, config: { ...config, cycle: [...config.cycle] },
-    paused, multiplier, history: [...history], rules,
+    paused, multiplier, pendingMode, history: [...history], rules,
     activeMinigameState: publicGame(r),
     players, serverTimestamp: Date.now(),
   };

@@ -1,15 +1,15 @@
 import type { Room, GameMode } from '../types';
 import { connected, pick, shuffle, start, setAutoNext } from './common';
-import { spin, joke, resolve as rouletteResolve } from './roulette';
-import { riddleStart, buzz, judge, answer } from './riddle';
+import { spin, joke, resolve as rouletteResolve, sendTriviaKey } from './roulette';
+import { riddleStart, buzz, judge, answer, sendAnswerToHost } from './riddle';
 import { potato, pass, explode as potatoExplode, left as potatoLeft } from './potato';
 import { redgreen, moved } from './redgreen';
 import { memory, deal, peek, choose, left as memoryLeft } from './memory';
-import { cycleMode, sync } from '../rooms/roomManager';
+import { cycleMode, setPaused, sync } from '../rooms/roomManager';
 
 export * from './common';
-export { spin, joke, rouletteResolve };
-export { riddleStart, buzz, judge, answer };
+export { spin, joke, rouletteResolve, sendTriviaKey };
+export { riddleStart, buzz, judge, answer, sendAnswerToHost };
 export { potato, pass, potatoExplode, potatoLeft };
 export { redgreen, moved };
 export { memory, deal, peek, choose, memoryLeft };
@@ -25,9 +25,8 @@ export function startMode(r: Room, mode: GameMode) {
 /** Auto-rotación al terminar una ronda cuando config.autoRotate está activo. */
 setAutoNext(r => {
   const mode = cycleMode(r, r.config.cycleIndex + 1);
-  startMode(r, mode);
-  if (mode === 'roulette') spin(r);
-  if (mode === 'riddle') riddleStart(r, pick(['buzzer', 'mc', 'text'] as const));
+  r.pendingMode = mode;
+  sync(r);
 });
 
 /** «Caos Chak»: la sala decide el orden y las reglas de la siguiente vuelta. */
@@ -51,5 +50,7 @@ export function chaos(r: Room) {
       c.potatoFuseSec ? `Fuso oculto de ${c.potatoFuseSec} s en la papa` : 'Sin fuso: el anfitrión detiene la papa',
     ];
   }
-  startMode(r, r.queue.pop()!);
+  r.pendingMode = r.queue.pop()!;
+  setPaused(r, true);
+  sync(r);
 }
