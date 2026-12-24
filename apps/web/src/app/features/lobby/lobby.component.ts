@@ -21,6 +21,10 @@ const COLORS = ['#ff3d8b', '#c8ff4d', '#38bdf8', '#ffc83d', '#a855f7', '#22c55e'
       <button class="alt" (click)="ws.exit()">Olvidar sesión</button>
     }
 
+    @if (code() && !ws.me()) {
+      <p class="invite">Te invitaron a la sala <strong>{{ code() }}</strong>: escribe tu nombre y entra.</p>
+    }
+
     <form (submit)="join($event)">
       <label for="name">Tu nombre</label>
       <input id="name" #n [value]="name()" (input)="name.set(n.value)" placeholder="Ej. Chak" maxlength="16" required>
@@ -53,6 +57,7 @@ const COLORS = ['#ff3d8b', '#c8ff4d', '#38bdf8', '#ffc83d', '#a855f7', '#22c55e'
     .colors{display:flex;gap:10px;justify-content:center}
     .swatch{width:44px;height:44px;border-radius:50%;padding:0;border:3px solid transparent}
     .swatch.selected{border-color:#fff;transform:scale(1.12)}
+    .invite{background:var(--card);border:1px solid var(--lime);border-radius:14px;padding:10px 12px;margin:0;font-size:.9rem}
     .tip{font-size:.8rem;opacity:.55}
   `],
 })
@@ -71,8 +76,9 @@ export class LobbyComponent {
   busy = signal(false);
 
   async activate() {
-    await this.audio.unlock();
+    // iOS exige permiso de sensores dentro del gesto del usuario, antes de cualquier await
     await this.sensors.enable();
+    await this.audio.unlock();
     await this.wake.request();
     this.ws.ready.set(true);
   }

@@ -26,8 +26,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .big{font-size:6rem;line-height:1.1}
 .out{filter:grayscale(.7);opacity:.5}
 .green{background:#12964a}.red{background:#d7193f}.calibrate{background:#5b21b6}.hotscreen{animation:hot .5s infinite alternate}
-.paused::after{content:'⏸ PAUSA';position:fixed;inset:0;display:grid;place-items:center;font-size:2.5rem;font-weight:900;
-  background:#1b0b2ecc;backdrop-filter:blur(4px);pointer-events:none;z-index:20}
 .flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:30;transition:opacity .12s}
 .flash.on{opacity:1}
 @keyframes hot{from{background:#d7193f}to{background:#f57c00}}

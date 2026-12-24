@@ -56,6 +56,16 @@ export class PlayComponent implements OnDestroy {
   sorted() { return [...(this.ws.state()?.players ?? [])].sort((a, b) => b.score - a.score); }
   goHome() { void this.router.navigateByUrl('/'); }
 
-  constructor() { void this.wake.request(); }
+  constructor() {
+    const code = this.route.snapshot.paramMap.get('code')?.toUpperCase() ?? '';
+    const m = this.ws.me();
+    // El QR / enlace compartido abre /play/:code: si aún no entraste, manda al formulario con el código relleno
+    if (!this.ws.playerId() || m?.code !== code) {
+      this.ws.error.set(`Escribe tu nombre para entrar a la sala ${code}`);
+      void this.router.navigate(['/'], { queryParams: { code } });
+      return;
+    }
+    void this.wake.request();
+  }
   ngOnDestroy() { void this.wake.release(); }
 }

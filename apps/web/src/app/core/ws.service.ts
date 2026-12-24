@@ -76,12 +76,13 @@ export class WsService {
     });
   }
 
+  /** sessionStorage: cada pestaña tiene su propia sesión (host y jugadores pueden probarse en el mismo navegador). */
   private readSession(): Session | null {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'); } catch { return null; }
+    try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null'); } catch { return null; }
   }
   private save(m: Session | null) {
-    if (m) localStorage.setItem(STORAGE_KEY, JSON.stringify(m));
-    else localStorage.removeItem(STORAGE_KEY);
+    if (m) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(m));
+    else sessionStorage.removeItem(STORAGE_KEY);
     this.me.set(m);
   }
 

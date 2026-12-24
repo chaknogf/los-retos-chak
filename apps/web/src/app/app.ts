@@ -28,6 +28,17 @@ const TAUNTS: Record<string, string> = {
         <p>{{ taunt() }}</p>
       </header>
 
+      @if (ws.state()?.paused) {
+        <div class="pause-bar" role="status">
+          <span>⏸ PAUSA</span>
+          @if (ws.isHost()) {
+            <button class="resume" (click)="ws.send('host:resume')">▶ Reanudar</button>
+          } @else {
+            <span class="wait">Esperando al anfitrión…</span>
+          }
+        </div>
+      }
+
       <div class="status">
         <span class="dot" [class.off]="!ws.online()"></span>
         <span>{{ ws.online() ? 'En vivo' : 'Conectando…' }}</span>
@@ -45,6 +56,12 @@ const TAUNTS: Record<string, string> = {
       <router-outlet />
     </main>
   `,
+  styles: [`
+    .pause-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);
+      border:2px solid var(--sun);border-radius:16px;padding:8px 12px;font-weight:900;color:var(--sun)}
+    .pause-bar .resume{width:auto;padding:8px 14px;font-size:.9rem;border-radius:12px}
+    .pause-bar .wait{font-size:.8rem;font-weight:700;color:var(--ink);opacity:.8}
+  `],
 })
 export class App implements OnDestroy {
   ws = inject(WsService);
