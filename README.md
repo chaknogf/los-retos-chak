@@ -49,7 +49,6 @@ Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.j
 1. Crear la app (una sola vez, desde tu máquina):
    ```bash
    fly apps create los-retos-chak
-   fly regions add qro
    ```
 2. Crear un token de API en <https://fly.io/user/personal_access_tokens> y añadirlo como **Secret** `FLY_API_TOKEN` en GitHub → *Settings → Secrets and variables → Actions*.
 3. Conectar el repositorio y hacer push a `main`. El workflow `.github/workflows/fly.yml` ejecuta `pnpm typecheck && pnpm test` (solo pnpm) y luego `fly deploy --remote-only --config fly.toml` dentro de `apps/server`. También puedes lanzarlo manualmente con *Run workflow*.
@@ -61,7 +60,7 @@ Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.j
    y desplegar de nuevo (push o *Run workflow*). `ORIGINS = "*"` solo para pruebas.
 
 Notas de estado y sesiones:
-- `auto_stop_machines = "off"` y `min_machines_running = 1`: el `Map` de salas vive en memoria; **no escalar a varias máquinas** sin mover el estado a un store compartido.
+- `auto_stop_machines = "off"`, `min_machines_running = 1` y `--ha=false` en el deploy: el `Map` de salas vive en memoria; **no escalar a varias máquinas** sin mover el estado a un store compartido.
 - Sticky WS: el servidor fija una cookie `chak_instance` con `FLY_MACHINE_ID` y responde `fly-replay` si el cliente llega a otra máquina; `fly.toml` habilita `replay_cache` para `/socket.io/`.
 - Health check en `/health`.
 

@@ -1,5 +1,5 @@
 app = "los-retos-chak"
-primary_region = "qro"
+primary_region = "iad"
 
 [env]
   ORIGINS = "http://localhost:4200,https://TU-APP.vercel.app"

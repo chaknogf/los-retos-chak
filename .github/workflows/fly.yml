@@ -40,7 +40,7 @@ jobs:
           curl -fsSL https://fly.io/install.sh | sh
           echo "$HOME/.fly/bin" >> "$GITHUB_PATH"
       - name: Desplegar servidor
-        run: fly deploy --remote-only --config fly.toml
+        run: fly deploy --remote-only --ha=false --config fly.toml
         working-directory: apps/server
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
