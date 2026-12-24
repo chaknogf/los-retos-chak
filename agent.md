@@ -4,7 +4,7 @@ Juego grupal presencial en tiempo real. Idioma de la interfaz: español. Gestor:
 
 ## Estructura
 - `apps/server` (Node, Socket.io, Fly.io): `index.ts` eventos, permisos, CORS, rate limits y sticky WS; `rooms/roomManager.ts` salas, temporizadores y estado público; `games/` un archivo por minijuego + `common.ts` + `index.ts` (azar y `chaos`); `data/*.json` seis paquetes de contenido; `test/game.test.ts` pruebas de aceptación.
-- `apps/web` (Angular 19, Vercel): `core/` (ws, sensores, audio, wakelock, feedback), `features/` (lobby, host, play y `games/`), `shared/components/card-flip`, `public/villana.svg` Doña Risas.
+- `apps/web` (Angular 19, Vercel): `core/` (ws, sensores, audio, wakelock, feedback), `features/` (lobby, host, play y `games/`), `shared/components/card-flip` y `shared/components/chak-pixel-face` (cara OLED de píxeles animada en Canvas, emociones conectadas al estado de sala en `app.ts`; sustituye a `public/villana.svg`).
 
 ## Comandos
 - Servidor: `pnpm --dir apps/server dev` (puerto 8080).

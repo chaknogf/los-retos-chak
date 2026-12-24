@@ -104,6 +104,12 @@ export class WsService {
     this.socket.emit(event, data);
   }
 
+  /** Suscripción temporal a eventos del servidor; devuelve la función para darse de baja. */
+  on(event: string, fn: (data: any) => void): () => void {
+    this.socket.on(event, fn);
+    return () => this.socket.off(event, fn);
+  }
+
   exit() {
     this.socket.emit('room:leave');
     this.save(null);

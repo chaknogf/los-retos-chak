@@ -13,7 +13,7 @@ button.alt{background:var(--card);color:var(--ink)}button.hot{background:var(--p
 button:disabled{opacity:.42;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun)}
 .boss{display:flex;gap:10px;align-items:center;text-align:left}
-.boss img{width:64px;height:64px;object-fit:contain;flex:none}
+.boss app-chak-pixel-face{--face-size:64px}
 .boss p{background:var(--ink);color:var(--bg);border-radius:18px 18px 18px 4px;padding:9px 12px;margin:0;font-size:.9rem;font-weight:800}
 .status{display:flex;align-items:center;gap:8px;font-size:.8rem;opacity:.8;justify-content:flex-end}
 .status .dot{width:9px;height:9px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime)}
