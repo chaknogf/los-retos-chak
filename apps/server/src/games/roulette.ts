@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { Room, Player, JokeSource, ResolveOutcome, RouletteSegment } from '../types';
 import { C } from '../data';
 import { io, sync } from '../rooms/roomManager';
-import { pick, fresh, live, connected, byId, award, end } from './common';
+import { pick, fresh, live, connected, byId, award, checkChampion, end } from './common';
 
 const SEGMENTS: RouletteSegment[] = ['penitencia', 'premio', 'chiste', 'pandora', 'trivia'];
 const DURATION_MS = 4000;
@@ -85,6 +85,7 @@ export function settleTrivia(r: Room, p: Player, correct: boolean): string {
   connected(r).forEach(player => {
     player.score++;
     player.streak++;
+    checkChampion(r, player);
   });
   return `${p.name} acertó: todos ganan 1 punto`;
 }

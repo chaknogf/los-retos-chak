@@ -129,6 +129,37 @@ test('autoridad del servidor: solo anfitrión controla fases y puntajes', async 
   assert.equal(st.players.find((p: any) => p.id === pids[0]).score, 3);
 });
 
+test('El primer jugador que llega a 10 puntos gana el trofeo y queda anunciado', async () => {
+  const { host, players, pids } = await makeRoom(3);
+  host.emit('host:override_score', { playerId: pids[0], delta: 9 });
+  const atNine = await waitState(host, s =>
+    s.players.some((p: any) => p.id === pids[0] && p.score === 9));
+  assert.equal(atNine.winner, null);
+
+  const started = once(host, 'riddle:start');
+  host.emit('riddle:start', { mode: 'buzzer' });
+  await started;
+  const buzzed = waitState(host, s => s.activeMinigameState?.buzzedId === pids[0]);
+  players[0].emit('riddle:buzz');
+  await buzzed;
+
+  const revealed = once(host, 'riddle:reveal');
+  host.emit('riddle:judge', { ok: true });
+  await revealed;
+  const winnerState = await waitState(host, s => s.winner?.playerId === pids[0]);
+  assert.deepEqual(winnerState.winner, {
+    playerId: pids[0],
+    name: winnerState.players.find((p: any) => p.id === pids[0]).name,
+    emoji: winnerState.players.find((p: any) => p.id === pids[0]).emoji,
+    score: 10,
+  });
+
+  host.emit('host:override_score', { playerId: pids[1], delta: 10 });
+  const later = await waitState(host, s =>
+    s.players.some((p: any) => p.id === pids[1] && p.score === 10));
+  assert.equal(later.winner.playerId, pids[0], 'el ganador original no se reemplaza');
+}, { timeout: 15000 });
+
 test('Un código inválido responde de inmediato con un error de entrada legible', async () => {
   const player = await connect();
   const errors = once<any>(player, 'room:error');

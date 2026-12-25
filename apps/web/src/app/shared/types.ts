@@ -19,6 +19,13 @@ export interface Player {
   shieldCount: number;
 }
 
+export interface Champion {
+  playerId: string;
+  name: string;
+  emoji: string;
+  score: number;
+}
+
 export interface CycleConfig {
   cycle: GameMode[];
   cycleIndex: number;
@@ -43,6 +50,7 @@ export interface PublicRoomState {
   history: string[];
   paused: boolean;
   multiplier: number;
+  winner: Champion | null;
   pendingMode?: GameMode;
   rules?: string[];
   serverTimestamp: number;

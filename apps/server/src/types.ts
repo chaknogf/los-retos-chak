@@ -28,6 +28,13 @@ export interface Player {
   shieldCount: number;
 }
 
+export interface Champion {
+  playerId: string;
+  name: string;
+  emoji: string;
+  score: number;
+}
+
 export type PublicPlayer = Omit<Player, 'sessionToken' | 'sid'>;
 
 export interface CycleConfig {
@@ -66,6 +73,7 @@ export interface Room {
   history: string[];
   paused: boolean;
   multiplier: number;
+  winner: Champion | null;
   pendingMode?: GameMode;
   rules?: string[];
   game: any;   // estado público del minijuego (puede incluir secretos del servidor; usar sanitize)
@@ -86,6 +94,7 @@ export interface PublicRoomState {
   history: string[];
   paused: boolean;
   multiplier: number;
+  winner: Champion | null;
   pendingMode?: GameMode;
   rules?: string[];
   serverTimestamp: number;

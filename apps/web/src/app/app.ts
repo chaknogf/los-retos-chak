@@ -73,6 +73,18 @@ const TAUNTS: Record<string, string> = {
 
       @if (ws.error()) { <p class="error" role="alert">{{ ws.error() }}</p> }
 
+      @if (championNotice(); as champion) {
+        <section class="champion-banner" role="status" aria-live="polite">
+          <div class="champion-trophy" aria-hidden="true">🏆</div>
+          <div class="champion-copy">
+            <h2>¡Tenemos campeón!</h2>
+            <p>{{ champion.emoji }} {{ champion.name }} llegó primero a {{ champion.score }} puntos y gana el trofeo.</p>
+            <small>La partida continúa.</small>
+          </div>
+          <button class="champion-dismiss" (click)="dismissChampion(champion.playerId)">Seguir jugando</button>
+        </section>
+      }
+
       @if (ws.me() && !ws.ready()) {
         <button class="hot activate" (click)="activate()">🔊 Activar Sonido y Sensores</button>
       }
@@ -105,6 +117,18 @@ const TAUNTS: Record<string, string> = {
     .you{margin-left:auto;color:#c8ff4d;font-size:.63rem;letter-spacing:.08em}
     .welcome-continue{max-width:320px;margin:auto}
     .welcome-dialog button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+    .champion-banner{display:flex;align-items:center;gap:14px;width:min(100%,720px);margin:14px auto;padding:14px 16px;
+      border:1px solid #c8ff4d88;border-radius:18px;background:linear-gradient(110deg,#202710,#151a11);
+      box-shadow:0 10px 32px #0006,0 0 24px #c8ff4d22}
+    .champion-trophy{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:15px;
+      background:#c8ff4d1f;font-size:1.75rem}
+    .champion-copy{min-width:0;flex:1}
+    .champion-copy h2{margin:0;color:var(--lime);font-size:1.05rem}
+    .champion-copy p{margin:4px 0;font-weight:800;line-height:1.35}
+    .champion-copy small{color:var(--ink);opacity:.7}
+    .champion-dismiss{width:auto;flex:none;padding:9px 12px;font-size:.82rem}
+    @media(max-width:520px){.champion-banner{align-items:flex-start;flex-wrap:wrap}
+      .champion-dismiss{margin-left:62px}}
     @media (prefers-reduced-motion: no-preference){
       .welcome-dialog[open] .welcome-card{animation:welcome-pop .22s cubic-bezier(.2,.8,.2,1) both}
       @keyframes welcome-pop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
@@ -124,9 +148,14 @@ export class App implements OnDestroy {
   private knownRoom = '';
   private knownPlayerIds = new Set<string>();
   private welcomeTimer: ReturnType<typeof setTimeout> | null = null;
+  private dismissedChampionId = signal<string | null>(null);
   welcomeVisible = signal(false);
   private welcomeDialog = viewChild<ElementRef<HTMLDialogElement>>('welcomeDialog');
   connectedPlayers = computed(() => (this.ws.state()?.players ?? []).filter(player => player.isConnected));
+  championNotice = computed(() => {
+    const winner = this.ws.state()?.winner;
+    return winner && winner.playerId !== this.dismissedChampionId() ? winner : null;
+  });
 
   /** Emoción de la cara OLED: reacción puntual > estado del servidor. */
   mood = computed<ChakMood>(() => {
@@ -170,6 +199,12 @@ export class App implements OnDestroy {
       if (!dialog) return;
       if (visible && !dialog.open) dialog.showModal();
       else if (!visible && dialog.open) dialog.close();
+    });
+
+    effect(() => {
+      if (!this.ws.state()?.winner && this.dismissedChampionId()) {
+        this.dismissedChampionId.set(null);
+      }
     });
 
     effect(() => {
@@ -223,6 +258,10 @@ export class App implements OnDestroy {
     if (this.welcomeTimer) clearTimeout(this.welcomeTimer);
     this.welcomeTimer = null;
     this.welcomeVisible.set(false);
+  }
+
+  dismissChampion(playerId: string) {
+    this.dismissedChampionId.set(playerId);
   }
 
   onWelcomeClosed() {

@@ -241,6 +241,7 @@ io.on('connection', (s: Socket) => {
     const p = r.players.find(x => x.id === d.playerId);
     if (p && Number.isInteger(d.delta) && Math.abs(d.delta) <= 100) {
       p.score += d.delta;
+      G.checkChampion(r, p);
       M.sync(r);
     }
   });
@@ -260,6 +261,7 @@ io.on('connection', (s: Socket) => {
     r.activeMinigameState = null;
     r.game = null;
     r.secret = null;
+    r.winner = null;
     r.players.forEach(p => { p.isEliminatedInRound = false });
     M.sync(r);
   }

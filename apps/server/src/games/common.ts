@@ -26,11 +26,19 @@ export const live = (r: Room) => r.players.filter(p => p.isConnected && !p.isEli
 export const connected = (r: Room) => r.players.filter(p => p.isConnected);
 export const byId = (r: Room, id: string) => r.players.find(p => p.id === id);
 
+/** Conserva al primer jugador que alcanza el umbral durante esta partida. */
+export function checkChampion(r: Room, p: Player) {
+  if (!r.winner && p.score >= 10) {
+    r.winner = { playerId: p.id, name: p.name, emoji: p.emoji, score: p.score };
+  }
+}
+
 /** Única vía para sumar puntos. Respeta el modo de puntuación y el multiplicador de Pandora. */
 export function award(r: Room, p: Player, n = 1, kind: 'standard' | 'prize' = 'standard') {
   if (r.config.scoring === 'prizes' && kind === 'standard') { p.streak++; return; }
   p.score += n * r.multiplier;
   p.streak++;
+  checkChampion(r, p);
 }
 
 export function penalize(r: Room, p: Player, n = 1) {
