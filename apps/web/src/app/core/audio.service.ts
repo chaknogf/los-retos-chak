@@ -42,4 +42,34 @@ export class AudioService {
   }
   flip() { this.tone(520, 0.07, 'sine', 0.07, 760); }
   buzz() { this.tone(1100, 0.14, 'square', 0.18); }
+
+  rouletteTension(durationMs = 4000) {
+    if (this.muted() || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const duration = Math.max(1, Math.min(durationMs, 8000)) / 1000;
+    const end = now + duration;
+    const voice = this.ctx.createOscillator();
+    const envelope = this.ctx.createGain();
+    const pulse = this.ctx.createOscillator();
+    const pulseDepth = this.ctx.createGain();
+
+    voice.type = 'triangle';
+    voice.frequency.setValueAtTime(92, now);
+    voice.frequency.exponentialRampToValueAtTime(220, end);
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(0.045, now + 0.3);
+    envelope.gain.setValueAtTime(0.045, Math.max(now + 0.3, end - 0.4));
+    envelope.gain.exponentialRampToValueAtTime(0.0001, end);
+    pulse.type = 'sine';
+    pulse.frequency.setValueAtTime(3, now);
+    pulse.frequency.linearRampToValueAtTime(7, end);
+    pulseDepth.gain.setValueAtTime(0.018, now);
+
+    voice.connect(envelope).connect(this.ctx.destination);
+    pulse.connect(pulseDepth).connect(envelope.gain);
+    voice.start(now);
+    pulse.start(now);
+    voice.stop(end + 0.02);
+    pulse.stop(end);
+  }
 }

@@ -43,7 +43,7 @@ Verificaciones:
 
 ```bash
 pnpm typecheck      # tsc --noEmit del servidor
-  pnpm test           # 13 pruebas de aceptación; incluye 6+ clientes concurrentes
+  pnpm test           # pruebas de aceptación; incluye 6+ clientes concurrentes
 pnpm build          # build de producción de Angular
 ```
 
@@ -118,9 +118,9 @@ pnpm dlx vercel@latest deploy --prod --yes --project web
 5. Memoria social: privacidad de cartas, `memory:peek`, match/trampa y rotación de turno si se desconecta quien elige.
 6. Adivinanzas: buzzer bloquea a los demás; la respuesta se entrega solo al anfitrión antes de juzgar.
 7. CORS: dominios de producción y preview de Vercel Hobby (`https://*.vercel.app`) y rechazo de orígenes ajenos.
-8. Ruleta: volver a girar sincroniza el estado; la respuesta de Trivia solo la recibe el anfitrión y acertar transfiere los puntos positivos del grupo.
+8. Ruleta: volver a girar sincroniza el estado; la respuesta de Trivia solo la recibe el anfitrión; quien sale elegido puede aceptar (acierto: todos +1, fallo: todos a 0) o declinar (pierde sus puntos).
 9. Inicio de ronda: el servidor deja el juego pendiente hasta que el anfitrión confirma después de leer/escuchar las instrucciones.
-10. Todo o Nada: fallar vacía únicamente el marcador del participante que contestó mal.
+10. Trivia grupal: se valida la decisión de aceptar/declinar y sus efectos de puntuación.
 
 ## Estructura
 
@@ -140,7 +140,7 @@ apps/web/src/app/shared/components/chak-pixel-face/  # cara OLED pixelada (7 emo
 
 Al entrar un jugador nuevo a la sala, el anfitrión y los demás participantes ven un diálogo central «Bienvenido a los juegos» con la lista en vivo de participantes conectados. El jugador que acaba de entrar también ve el diálogo; puede cerrarlo o se cierra automáticamente tras unos segundos.
 
-El anfitrión puede elegir directamente uno de los cinco minijuegos. Cada selección deja la sala en una introducción previa con cómo jugar, cómo se premia y qué se pierde; la voz española del navegador la lee antes de que el servidor inicie la ronda. Se priorizan las voces españolas instaladas marcadas como naturales/mejoradas; el resultado depende de las voces disponibles en cada dispositivo. El anfitrión puede omitir la lectura y empezar de inmediato. En navegadores sin voz, el texto queda visible y el anfitrión puede iniciar manualmente. Las rondas de rotación automática también se detienen en esa introducción hasta que el anfitrión la lea, la omita o la inicie manualmente.
+El anfitrión puede elegir directamente uno de los cinco minijuegos. Cada selección deja la sala en una introducción previa con cómo jugar, cómo se premia y qué se pierde; la voz española del navegador la lee antes de que el servidor inicie la ronda. Se priorizan voces instaladas marcadas como naturales/mejoradas y femeninas; el anfitrión puede elegir otra voz española disponible en su dispositivo. La calidad depende de las voces del navegador/sistema. También puede omitir la lectura y empezar de inmediato. En navegadores sin voz, el texto queda visible y el anfitrión puede iniciar manualmente. Las rondas de rotación automática también se detienen en esa introducción hasta que el anfitrión la lea, la omita o la inicie manualmente.
 
-La ruleta incluye «🧠 Todo o Nada»: se lee una pregunta de trivia en voz alta. El anfitrión recibe la respuesta correcta de forma privada y juzga; si el participante acierta, roba todos los puntos positivos de los demás, y si falla, su marcador queda en cero. Los chistes sugeridos se renovaron con una selección familiar de juegos de palabras y humor breve.
+La ruleta incluye «🧠 Trivia grupal»: se lee una pregunta en voz alta y el anfitrión recibe la respuesta correcta de forma privada. El jugador elegido puede aceptar o declinar; al declinar queda en cero. Si acepta y acierta, todos ganan 1 punto; si falla, todos los marcadores quedan en cero. El giro incluye un tono breve de suspenso generado localmente, sujeto al control de silencio y a que el navegador haya habilitado el audio.
 # los-retos-chak

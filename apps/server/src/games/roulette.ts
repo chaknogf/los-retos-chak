@@ -10,6 +10,10 @@ const DURATION_MS = 4000;
 export function spin(r: Room) {
   const p = pick(live(r));
   if (!p) return;
+  if (r.secret?.rouletteTriviaAnswer) {
+    const { rouletteTriviaAnswer: _oldAnswer, ...rest } = r.secret;
+    r.secret = Object.keys(rest).length ? rest : null;
+  }
   const i = randomInt(SEGMENTS.length);
   const segment = SEGMENTS[i];
   const g: any = {
@@ -34,6 +38,7 @@ export function spin(r: Room) {
   } else if (segment === 'trivia') {
     const question = fresh(r, C.trivia);
     g.card = { id: question.id, text: question.question };
+    g.triviaChoice = 'pending';
     // La respuesta nunca forma parte del estado público; se entrega solo al anfitrión.
     r.secret = { rouletteTriviaAnswer: question.answer };
   }
@@ -62,32 +67,49 @@ export function joke(r: Room, p: Player, source: JokeSource) {
   r.activeMinigameState = g;
 }
 
-/** Aplica el riesgo de Todo o Nada; solo el servidor decide y modifica marcadores. */
+/** Aplica el resultado de Trivia grupal; solo el servidor modifica marcadores. */
 export function settleTrivia(r: Room, p: Player, correct: boolean): string {
   if (!correct) {
+    r.players.forEach(player => {
+      player.score = 0;
+      player.streak = 0;
+    });
+    return `${p.name} falló: todos pierden sus puntos`;
+  }
+
+  connected(r).forEach(player => {
+    player.score++;
+    player.streak++;
+  });
+  return `${p.name} acertó: todos ganan 1 punto`;
+}
+
+export function chooseTrivia(r: Room, p: Player, choice: 'accept' | 'decline') {
+  const g = r.game;
+  if (r.phase !== 'roulette' || g?.segment !== 'trivia' || g.playerId !== p.id ||
+      g.done || g.triviaChoice !== 'pending') return;
+
+  if (choice === 'decline') {
     const lost = Math.max(0, p.score);
     p.score = 0;
     p.streak = 0;
-    return `${p.name} falló y perdió ${lost} puntos`;
+    end(r, 'roulette:resolve', {
+      outcome: 'omitido', playerId: p.id,
+      summary: `${p.name} declinó y perdió sus ${lost} puntos`,
+    });
+    return;
   }
 
-  let stolen = 0;
-  for (const other of r.players) {
-    if (other.id === p.id || other.score <= 0) continue;
-    stolen += other.score;
-    other.score = 0;
-  }
-  p.score += stolen;
-  p.streak++;
-  return stolen
-    ? `${p.name} acertó y robó ${stolen} puntos al grupo`
-    : `${p.name} acertó, pero no había puntos para robar`;
+  g.triviaChoice = 'accepted';
+  r.activeMinigameState = g;
+  sync(r);
 }
 
 export function resolve(r: Room, outcome: ResolveOutcome) {
   const g = r.game;
   const p = g && byId(r, g.playerId);
   if (!p || g.done) return;
+  if (g.segment === 'trivia' && g.triviaChoice !== 'accepted') return;
   const card = g.card;
   let summary = '';
 

@@ -270,6 +270,11 @@ io.on('connection', (s: Socket) => {
     G.spin(r);
   });
   host('roulette:trivia_key', r => G.sendTriviaKey(r));
+  player('roulette:trivia_choice', (r, p, d) => {
+    if (r.phase !== 'roulette') return;
+    if (d.choice !== 'accept' && d.choice !== 'decline') return;
+    G.chooseTrivia(r, p, d.choice === 'decline' ? 'decline' : 'accept');
+  });
   player('roulette:joke', (r, p, d) => {
     if (r.phase !== 'roulette') return;
     const src: JokeSource = d.source === 'sugerir' ? 'sugerir' : 'propio';

@@ -19,8 +19,8 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
   roulette: {
     how: 'La ruleta elige al participante y el reto. El anfitrión confirma si se cumplió.',
     reward: 'Penitencias y chistes cumplidos dan 1 punto; los premios y Pandora aplican su efecto.',
-    loss: 'Si se falla u omite, no se gana el punto. En Todo o Nada, acertar roba todos los puntos positivos del grupo; fallar deja al participante en cero.',
-    voice: 'La ruleta elige quién juega y su reto. El anfitrión juzga si se cumple. Si cae Todo o Nada, una respuesta correcta roba los puntos positivos del grupo; una incorrecta deja al participante sin puntos.',
+    loss: 'En Trivia, el elegido puede declinar y perder sus puntos o aceptar: si falla, todos quedan en cero; si acierta, todos ganan 1 punto.',
+    voice: 'La ruleta elige quién juega y su reto. El anfitrión juzga si se cumple. En Trivia, el elegido decide: puede declinar y perder sus puntos, o aceptar. Si acierta, todos ganan un punto; si falla, todos pierden sus puntos.',
   },
   riddle: {
     how: 'Resuelve la pregunta. En modo buzzer, pulsa primero y responde en voz alta; en los otros modos, contesta en pantalla.',
@@ -123,6 +123,16 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
               <p><strong>Cómo se juega:</strong> {{ guide(mode).how }}</p>
               <p><strong>Cómo se premia:</strong> {{ guide(mode).reward }}</p>
               <p><strong>Qué se pierde:</strong> {{ guide(mode).loss }}</p>
+              @if (spanishVoices().length) {
+                <label class="voice-picker">Voz de las instrucciones
+                  <select [value]="selectedVoiceURI()" (change)="selectVoice($event)">
+                    <option value="">Automática · voz española más natural y femenina disponible</option>
+                    @for (voice of spanishVoices(); track voice.voiceURI) {
+                      <option [value]="voice.voiceURI">{{ voice.name }} ({{ voice.lang }})</option>
+                    }
+                  </select>
+                </label>
+              }
               @if (reading()) {
                 <p class="reading" aria-live="polite">
                   🔊 Chak está leyendo{{ voiceName() ? ' con ' + voiceName() : '' }}…
@@ -220,6 +230,8 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     .intro-card .voice-error{color:#ffd166}
     .intro-card>button{margin-top:8px}
     .intro-card .skip{border:1px solid #ffffff30;color:#f6efff}
+    .voice-picker{display:flex;flex-direction:column;gap:5px;text-align:left;font-size:.82rem;font-weight:800}
+    .voice-picker select{width:100%;padding:9px;border:1px solid #ffffff30;border-radius:10px;background:#1b0b2e;color:#fff}
     .rules{border:1px solid #a855f7;font-size:.9rem;display:flex;flex-direction:column;gap:4px}
     .mult{background:var(--sun);color:#1b0b2e;font-weight:900;border-radius:14px;padding:8px}
     .score{text-align:left} .score h3{margin:0 0 8px}
@@ -242,8 +254,11 @@ export class HostComponent implements OnDestroy {
   reading = signal(false);
   voiceUnavailable = signal(false);
   voiceName = signal('');
+  spanishVoices = signal<SpeechSynthesisVoice[]>([]);
+  selectedVoiceURI = signal('');
   private lastPhase = '';
   private speakToken = 0;
+  private readonly onVoicesChanged = () => this.loadSpanishVoices();
 
   authorized() { return this.ws.isHost() && this.route.snapshot.paramMap.get('code')?.toUpperCase() === this.ws.me()?.code; }
 
@@ -261,11 +276,18 @@ export class HostComponent implements OnDestroy {
         void QR.toDataURL(`${location.origin}/play/${code}`).then(u => this.qr.set(u));
       }
     });
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      this.loadSpanishVoices();
+      window.speechSynthesis.addEventListener('voiceschanged', this.onVoicesChanged);
+    }
     void this.wake.request();
   }
   ngOnDestroy() {
     this.speakToken++;
-    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+    if (typeof window !== 'undefined') {
+      window.speechSynthesis?.cancel();
+      window.speechSynthesis?.removeEventListener('voiceschanged', this.onVoicesChanged);
+    }
     void this.wake.release();
   }
 
@@ -277,9 +299,16 @@ export class HostComponent implements OnDestroy {
   }
   guide(mode: GameMode) { return ROUND_GUIDES[mode]; }
   modeLabel(mode: GameMode) { return MODES.find(m => m.id === mode)?.label ?? mode; }
+  private loadSpanishVoices() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    this.spanishVoices.set(window.speechSynthesis.getVoices()
+      .filter(voice => /^es([_-]|$)/i.test(voice.lang))
+      .sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)));
+  }
   private preferredSpanishVoice(): SpeechSynthesisVoice | undefined {
-    const voices = window.speechSynthesis.getVoices()
-      .filter(voice => /^es([_-]|$)/i.test(voice.lang));
+    const voices = this.spanishVoices();
+    const selected = voices.find(voice => voice.voiceURI === this.selectedVoiceURI());
+    if (selected) return selected;
     const localeRank = (lang: string) => {
       const normalized = lang.toLowerCase().replace('_', '-');
       if (normalized.startsWith('es-mx')) return 5;
@@ -290,11 +319,17 @@ export class HostComponent implements OnDestroy {
     };
     const qualityRank = (name: string) =>
       /natural|neural|premium|enhanced/i.test(name) ? 10 : 0;
-    return voices.sort((a, b) =>
+    const feminineRank = (name: string) =>
+      /female|feminine|woman|mujer|luc[ií]a|m[oó]nica|paulina|sabina|helena|carmen|sof[ií]a|elena|victoria|catalina|mar[ií]a/i.test(name) ? 5 : 0;
+    return [...voices].sort((a, b) =>
       qualityRank(b.name) - qualityRank(a.name) ||
+      feminineRank(b.name) - feminineRank(a.name) ||
       localeRank(b.lang) - localeRank(a.lang) ||
       Number(b.default) - Number(a.default),
     )[0];
+  }
+  selectVoice(event: Event) {
+    this.selectedVoiceURI.set((event.target as HTMLSelectElement).value);
   }
   readAndStart(mode: GameMode) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
@@ -312,8 +347,8 @@ export class HostComponent implements OnDestroy {
     const voice = this.preferredSpanishVoice();
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang ?? 'es-MX';
-    utterance.rate = 0.9;
-    utterance.pitch = 1.02;
+    utterance.rate = 0.96;
+    utterance.pitch = 1.1;
     utterance.volume = 1;
     utterance.onend = () => {
       if (token === this.speakToken) this.startPending(mode);

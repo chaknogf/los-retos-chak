@@ -1,6 +1,6 @@
 import type { Room, GameMode } from '../types';
 import { connected, pick, shuffle, start, setAutoNext } from './common';
-import { spin, joke, resolve as rouletteResolve, sendTriviaKey } from './roulette';
+import { spin, joke, resolve as rouletteResolve, chooseTrivia, sendTriviaKey } from './roulette';
 import { riddleStart, buzz, judge, answer, sendAnswerToHost } from './riddle';
 import { potato, pass, explode as potatoExplode, left as potatoLeft } from './potato';
 import { redgreen, moved } from './redgreen';
@@ -8,7 +8,7 @@ import { memory, deal, peek, choose, left as memoryLeft } from './memory';
 import { cycleMode, setPaused, sync } from '../rooms/roomManager';
 
 export * from './common';
-export { spin, joke, rouletteResolve, sendTriviaKey };
+export { spin, joke, rouletteResolve, chooseTrivia, sendTriviaKey };
 export { riddleStart, buzz, judge, answer, sendAnswerToHost };
 export { potato, pass, potatoExplode, potatoLeft };
 export { redgreen, moved };

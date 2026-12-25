@@ -124,6 +124,7 @@ export interface ClientToServerEvents {
   'roulette:spin': (data?: {}) => void;
   'roulette:joke': (data: { source: JokeSource }) => void;
   'roulette:resolve': (data: { outcome: ResolveOutcome }) => void;
+  'roulette:trivia_choice': (data: { choice: 'accept' | 'decline' }) => void;
   'roulette:trivia_key': (data?: {}) => void;
 
   'riddle:start': (data: { mode: RiddleMode }) => void;
