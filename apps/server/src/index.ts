@@ -309,6 +309,7 @@ io.on('connection', (s: Socket) => {
 
   /* ---------- Luz roja, luz verde ---------- */
   host('redgreen:start', r => G.startMode(r, 'redgreen'));
+  player('redgreen:sensor_ready', (r, p) => G.redgreenSensorReady(r, p));
   player('redgreen:moved', (r, p, d) => {
     if (r.phase !== 'redgreen') return;
     const ts = typeof d.clientTimestamp === 'number' ? d.clientTimestamp : undefined;
@@ -319,6 +320,7 @@ io.on('connection', (s: Socket) => {
   /* ---------- Memoria social ---------- */
   host('memory:start', r => G.startMode(r, 'memory'));
   player('memory:peek', (r, p) => { if (r.phase === 'memory') G.peek(r, p); });
+  player('memory:answer', (r, p, d) => { if (r.phase === 'memory') G.memoryAnswerImpostor(r, p, d.isImpostor); });
   player('memory:pick', (r, p, d) => {
     if (r.phase === 'memory') G.choose(r, p, String(d.targetPlayerId ?? ''));
   });

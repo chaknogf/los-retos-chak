@@ -195,6 +195,45 @@ test('Luz roja: ventana de gracia y eliminación por movimiento', async () => {
   assert.equal(ev.playerId, st.players[0].id);
 });
 
+test('Luz roja: tres verdes seguidas sin movimiento eliminan solo a jugadores con sensor activo', async () => {
+  const { host, players, pids } = await makeRoom(4);
+  host.emit('redgreen:start');
+  await waitState(host, s => s.phase === 'redgreen' && s.activeMinigameState?.signal === 'calibrate');
+  players.slice(0, 3).forEach(player => player.emit('redgreen:sensor_ready'));
+
+  let state = await waitState(host, s =>
+    s.phase === 'redgreen' && s.activeMinigameState?.signal === 'green', 12000);
+  let greenAt = state.activeMinigameState.at;
+  const eliminated: any[] = [];
+  host.on('redgreen:eliminated', event => eliminated.push(event));
+  const reportMovement = () => players[2].emit('redgreen:moved', {
+    clientTimestamp: Date.now(), delta: 5,
+  });
+  reportMovement();
+
+  for (let greenCount = 1; greenCount < 3; greenCount++) {
+    const red = await waitState(host, s =>
+      s.phase === 'redgreen' && s.activeMinigameState?.signal === 'red' &&
+      s.activeMinigameState.at > greenAt, 12000);
+    state = await waitState(host, s =>
+      s.phase === 'redgreen' && s.activeMinigameState?.signal === 'green' &&
+      s.activeMinigameState.at > red.activeMinigameState.at, 12000);
+    greenAt = state.activeMinigameState.at;
+    reportMovement();
+  }
+
+  const after = await waitState(host, s =>
+    s.phase === 'redgreen' && s.activeMinigameState?.signal === 'red' &&
+    s.activeMinigameState.at > greenAt, 12000);
+  assert.deepEqual(
+    after.players.filter((p: any) => p.isEliminatedInRound).map((p: any) => p.id).sort(),
+    pids.slice(0, 2).sort(),
+  );
+  assert.equal(after.players.find((p: any) => p.id === pids[2])?.isEliminatedInRound, false);
+  assert.equal(after.players.find((p: any) => p.id === pids[3])?.isEliminatedInRound, false);
+  assert.deepEqual(eliminated.map(event => event.playerId).sort(), pids.slice(0, 2).sort());
+}, { timeout: 45000 });
+
 test('Memoria social: privacidad de cartas, match/trap y turno ante desconexión', async () => {
   const { host, players, pids } = await makeRoom(6);
   host.emit('host:config_update', { trap: true });
@@ -320,6 +359,80 @@ test('Ruleta: trivia privada al host; el elegido acepta y el acierto da un punto
     s.activeMinigameState?.segment === 'trivia');
   assert.ok(after.players.every((p: any) => p.score === scores.get(p.id)! + 1));
 }, { timeout: 30000 });
+
+test('Ruleta: no repite jugador en giros consecutivos', async () => {
+  const { host, players, pids } = await makeRoom(4);
+  let previousPlayerId: string | undefined;
+
+  for (let turn = 0; turn < 8; turn++) {
+    const resultPromise = once<any>(host, 'roulette:result');
+    host.emit('roulette:spin');
+    const result = await resultPromise;
+    assert.notEqual(result.playerId, previousPlayerId, 'el jugador no debe repetirse consecutivamente');
+    previousPlayerId = result.playerId;
+
+    if (result.segment === 'trivia') {
+      const selected = players[pids.indexOf(result.playerId)];
+      const accepted = waitState(host, state =>
+        state.phase === 'roulette' && state.activeMinigameState?.triviaChoice === 'accepted');
+      selected.emit('roulette:trivia_choice', { choice: 'accept' });
+      await accepted;
+    }
+
+    const resolved = once(host, 'roulette:resolve');
+    host.emit('roulette:resolve', { outcome: 'omitido' });
+    await resolved;
+  }
+}, { timeout: 20000 });
+
+test('Memoria: cualquiera puede farolear que es impostor sin revelar el rol real', async () => {
+  const { host, players, pids } = await makeRoom(3);
+  const privateTurnRecipients: number[] = [];
+  const answerStatusRecipients: number[] = [];
+  const claims: Array<{ recipient: string; data: any }> = [];
+  host.on('memory:claim', data => claims.push({ recipient: 'host', data }));
+  players.forEach((socket, index) => {
+    socket.on('memory:private_turn', () => privateTurnRecipients.push(index));
+    socket.on('memory:answer_status', () => answerStatusRecipients.push(index));
+    socket.on('memory:claim', data => claims.push({ recipient: `player-${index}`, data }));
+  });
+
+  host.emit('memory:start');
+  await waitState(host, s => s.phase === 'memory' && s.activeMinigameState?.stage === 'turn', 12000);
+  await wait(80);
+  const current = latest.get(host);
+  const pickerId = current.activeMinigameState.pickerId;
+  const pickerIndex = pids.indexOf(pickerId);
+  assert.deepEqual(privateTurnRecipients, [pickerIndex]);
+
+  const status = once(players[pickerIndex], 'memory:answer_status');
+  // Elige «soy impostor» sin importar cuál sea su carta: el servidor anuncia la afirmación,
+  // pero no confirma si es verdad.
+  players[pickerIndex].emit('memory:answer', { isImpostor: true });
+  assert.deepEqual(await status, { accepted: true });
+
+  const after = await waitState(host, s =>
+    s.phase === 'memory' && s.activeMinigameState?.stage === 'turn' &&
+    s.activeMinigameState?.pickerId !== pickerId);
+  await wait(80);
+  assert.deepEqual(answerStatusRecipients, [pickerIndex]);
+  assert.deepEqual(
+    claims.map(({ recipient }) => recipient).sort(),
+    ['host', ...players.map((_, index) => `player-${index}`)].sort(),
+    'el farol se transmite a la sala',
+  );
+  assert.ok(claims.every(({ data }) =>
+    JSON.stringify(data) === JSON.stringify({ playerId: pickerId })),
+  'el evento público contiene solo quién hizo la afirmación, no si era verdad');
+  assert.deepEqual(
+    privateTurnRecipients,
+    [pickerIndex, pids.indexOf(after.activeMinigameState.pickerId)],
+    'en cada turno solo su jugador recibe el control privado',
+  );
+  assert.equal(JSON.stringify(after).includes('isImpostor'), false);
+  assert.equal(JSON.stringify(after).includes('memoryClaims'), false);
+  assert.equal(after.activeMinigameState.pair, null);
+}, { timeout: 20000 });
 
 test('Ruleta: si el elegido declina Trivia, solo él pierde sus puntos', async () => {
   const { host, players, pids } = await makeRoom(3);

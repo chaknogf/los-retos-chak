@@ -38,9 +38,9 @@ import { AudioService } from '../../../core/audio.service';
         <button (click)="ws.send('redgreen:start')">↻ Reiniciar</button>
       </div>
     } @else if (meOut()) {
-      <div class="panel out"><h2>❌ Eliminado en esta ronda</h2><p>El servidor registró movimiento en rojo</p></div>
+      <div class="panel out"><h2>❌ Eliminado en esta ronda</h2><p>Te moviste en rojo o no te moviste durante tres luces verdes.</p></div>
     } @else {
-      <p class="muted">Sensibilidad {{ ws.state()?.config.sensitivity }} · calibración {{ sensors.calibrated() ? 'lista' : 'pendiente' }}</p>
+      <p class="muted">Muévete en cada luz verde; tres verdes seguidas sin movimiento te eliminan. Sensibilidad {{ ws.state()?.config.sensitivity }} · calibración {{ sensors.calibrated() ? 'lista' : 'pendiente' }}</p>
     }
   `,
   styles: [`
@@ -60,6 +60,9 @@ export class RedgreenComponent implements OnDestroy {
   private audio = inject(AudioService);
   graceLeft = signal(0);
   private timer?: ReturnType<typeof setInterval>;
+  private lastGreenAt: number | null = null;
+  private sensorReadyRound?: number;
+  private greenMoveReportedAt?: number;
 
   constructor() {
     this.timer = setInterval(() => {
@@ -69,19 +72,66 @@ export class RedgreenComponent implements OnDestroy {
 
     effect(() => {
       const s = this.ws.state();
-      const active = s?.phase === 'redgreen' && !s.activeMinigameState?.done && s.activeMinigameState?.signal === 'red';
-      if (active && !this.ws.isHost() && !this.meOut() && this.ws.ready()) {
+      const sensorAvailable = this.sensors.calibrated();
+      const game = s?.phase === 'redgreen' ? s.activeMinigameState : null;
+      if (s?.phase !== 'redgreen') {
+        this.sensorReadyRound = undefined;
+      } else if (sensorAvailable && !this.ws.isHost() && this.sensorReadyRound !== s.roundNumber) {
+        this.sensorReadyRound = s.roundNumber;
+        this.ws.send('redgreen:sensor_ready');
+      }
+
+      const watching = !!game && !game.done && ['green', 'red'].includes(game.signal);
+      if (s && watching && !this.ws.isHost() && !this.meOut() && this.ws.ready()) {
         this.sensors.monitor({
           sensitivity: s.config.sensitivity,
-          onMove: delta => this.ws.send('redgreen:moved', { clientTimestamp: Date.now(), delta }),
+          onMove: delta => {
+            if (game.signal === 'green') {
+              if (this.greenMoveReportedAt === game.at) return;
+              this.greenMoveReportedAt = game.at;
+            } else {
+              this.greenMoveReportedAt = undefined;
+            }
+            this.ws.send('redgreen:moved', { clientTimestamp: Date.now(), delta });
+          },
         });
       } else {
         this.sensors.stop();
+        if (game?.signal !== 'green') this.greenMoveReportedAt = undefined;
+      }
+    });
+
+    effect(() => {
+      const state = this.ws.state();
+      const ready = this.ws.ready();
+      const muted = this.audio.muted();
+      const game = state?.phase === 'redgreen' ? state.activeMinigameState : null;
+      if (!this.ws.isHost()) {
+        this.audio.pauseRedgreenBeat();
+        return;
+      }
+
+      const green = !!game && !game.done && !state?.paused && game.signal === 'green';
+      if (green && !muted) {
+        if (ready) this.audio.startRedgreenBeat();
+        if (game.at !== this.lastGreenAt) {
+          this.lastGreenAt = game.at;
+          this.speakGreenLight();
+        }
+      } else {
+        this.audio.pauseRedgreenBeat();
+        this.stopGreenLight();
+        this.lastGreenAt = null;
       }
     });
   }
 
-  ngOnDestroy() { this.sensors.stop(); clearInterval(this.timer); }
+  ngOnDestroy() {
+    this.sensors.stop();
+    clearInterval(this.timer);
+    this.audio.pauseRedgreenBeat();
+    this.stopGreenLight();
+  }
 
   g() { return this.ws.state()?.activeMinigameState; }
   sig(): string { return this.g()?.signal ?? 'calibrate'; }
@@ -93,7 +143,31 @@ export class RedgreenComponent implements OnDestroy {
   headline() {
     const g = this.g();
     if (g?.done) return 'Fin de la ronda';
-    return this.sig() === 'green' ? '¡MUÉVETE!' : this.sig() === 'red' ? '¡CONGÉLATE!' : 'Calibrando sensores…';
+    return this.sig() === 'green' ? '¡MUÉVETE! · LUZ VERDE' : this.sig() === 'red' ? '¡CONGÉLATE!' : 'Calibrando sensores…';
+  }
+  private speakGreenLight() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) ||
+        typeof SpeechSynthesisUtterance === 'undefined') return;
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance('Jugaremos... ¡Muévete! Luz verde.');
+    const spanishVoices = window.speechSynthesis.getVoices()
+      .filter(voice => /^es([_-]|$)/i.test(voice.lang));
+    const voice = [...spanishVoices].sort((a, b) => {
+      const rank = (name: string) =>
+        (/natural|neural|premium|enhanced/i.test(name) ? 10 : 0) +
+        (/female|feminine|woman|mujer|luc[ií]a|paulina|sabina|helena|carmen|sof[ií]a|elena|victoria|mar[ií]a/i.test(name) ? 5 : 0);
+      return rank(b.name) - rank(a.name) || Number(b.default) - Number(a.default);
+    })[0];
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang ?? 'es-MX';
+    utterance.rate = 0.88;
+    utterance.pitch = 1.12;
+    utterance.volume = 1;
+    window.speechSynthesis.speak(utterance);
+  }
+  private stopGreenLight() {
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
   }
   async activate() {
     await this.sensors.enable();

@@ -141,10 +141,12 @@ export interface ClientToServerEvents {
 
   'redgreen:start': (data?: {}) => void;
   'redgreen:moved': (data?: { clientTimestamp?: number; delta?: number }) => void;
+  'redgreen:sensor_ready': (data?: {}) => void;
 
   'memory:start': (data?: {}) => void;
   'memory:peek': (data?: {}) => void;
   'memory:pick': (data: { targetPlayerId: string }) => void;
+  'memory:answer': (data: { isImpostor: boolean }) => void;
 }
 
 /* ---------- Contrato WebSocket: Servidor -> Cliente ---------- */
@@ -166,6 +168,9 @@ export interface ServerToClientEvents {
   'redgreen:finish': (data: any) => void;
   'memory:deal': (data: { face: CardFace; peeksLeft: number }) => void;
   'memory:turn': (data: any) => void;
+  'memory:private_turn': (data: { canAnswer: boolean }) => void;
+  'memory:answer_status': (data: { accepted: boolean }) => void;
+  'memory:claim': (data: { playerId: string }) => void;
   'memory:reveal_pair': (data: any) => void;
   'memory:finish': (data: any) => void;
 }

@@ -5,6 +5,8 @@ import { Injectable, signal } from '@angular/core';
 export class AudioService {
   muted = signal(false);
   private ctx?: AudioContext;
+  private danceTimer?: ReturnType<typeof setInterval>;
+  private danceStep = 0;
 
   async unlock() {
     try {
@@ -75,5 +77,32 @@ export class AudioService {
     pulse.start(now);
     voice.stop(end + 0.02);
     pulse.stop(end);
+  }
+
+  startRedgreenBeat() {
+    if (this.danceTimer || !this.ctx || this.ctx.state !== 'running') return;
+    this.playDanceStep(this.danceStep);
+    this.danceTimer = setInterval(() => {
+      this.danceStep = (this.danceStep + 1) % 8;
+      this.playDanceStep(this.danceStep);
+    }, 250);
+  }
+
+  pauseRedgreenBeat() {
+    if (this.danceTimer) clearInterval(this.danceTimer);
+    this.danceTimer = undefined;
+  }
+
+  private playDanceStep(step: number) {
+    // Ritmo original de fiesta, sin usar una melodía grabada.
+    if (step === 0 || step === 4) this.tone(115, 0.15, 'sine', 0.16, 48);
+    if (step === 2 || step === 6) this.tone(330, 0.08, 'triangle', 0.08, 190);
+    if (step === 1 || step === 3 || step === 5 || step === 7) {
+      this.tone(1500, 0.028, 'square', 0.025);
+    }
+    if (step === 0 || step === 3 || step === 4 || step === 7) {
+      const note = step < 4 ? 392 : 440;
+      this.tone(note, 0.11, 'triangle', 0.045, note * 1.08);
+    }
   }
 }

@@ -58,24 +58,29 @@ export class SensorsService {
     this.calibrated.set(false);
     let n = 0;
     let sx = 0, sy = 0, sz = 0;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     await new Promise<void>(resolve => {
+      const finish = () => {
+        removeEventListener('devicemotion', handler);
+        if (timeout) clearTimeout(timeout);
+        if (n >= 5) {
+          this.gravity = { x: sx / n, y: sy / n, z: sz / n };
+          this.hasGravity = true;
+          this.baseline.set(Math.hypot(this.gravity.x, this.gravity.y, this.gravity.z));
+          this.calibrated.set(true);
+        }
+        resolve();
+      };
       const handler = (e: DeviceMotionEvent) => {
         const a = e.accelerationIncludingGravity;
         if (a && a.x != null && a.y != null && a.z != null) {
           sx += a.x; sy += a.y; sz += a.z; n++;
-          if (n >= 12) {
-            removeEventListener('devicemotion', handler);
-            this.gravity = { x: sx / n, y: sy / n, z: sz / n };
-            this.hasGravity = true;
-            this.baseline.set(Math.hypot(this.gravity.x, this.gravity.y, this.gravity.z));
-            resolve();
-          }
+          if (n >= 12) finish();
         }
       };
       addEventListener('devicemotion', handler);
-      setTimeout(() => { removeEventListener('devicemotion', handler); resolve(); }, 1800);
+      timeout = setTimeout(finish, 1800);
     });
-    this.calibrated.set(true);
   }
 
   /** Suscribe detección de movimiento (Luz Roja) y agitación (Papa Caliente). */

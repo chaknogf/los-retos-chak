@@ -3,7 +3,7 @@
   { "id": "pe02", "text": "Habla como locutor de radio durante un minuto", "level": "suave", "requiresHostApproval": true },
   { "id": "pe03", "text": "Di tres cumplidos exagerados a objetos de la sala", "level": "suave", "requiresHostApproval": true },
   { "id": "pe04", "text": "Camina por la habitación como si estuvieras en la alfombra roja", "level": "suave", "requiresHostApproval": true },
-  { "id": "pe05", "text": "Canta el estribillo de una canción con voz de ópera", "level": "suave", "requiresHostApproval": true },
+  { "id": "pe05", "text": "Canta el estribillo de una canción con voz de ranchera", "level": "suave", "requiresHostApproval": true },
   { "id": "pe06", "text": "Baila 15 segundos sin música y sin sonreír", "level": "picante", "requiresHostApproval": true },
   { "id": "pe07", "text": "Haz una escena dramática de despedida con una silla", "level": "picante", "requiresHostApproval": true },
   { "id": "pe08", "text": "Intenta convencer al grupo de que eres un famoso disfrazado", "level": "picante", "requiresHostApproval": true },

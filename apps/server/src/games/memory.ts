@@ -5,7 +5,7 @@ import { shuffle, live, award, penalize, eliminate, end } from './common';
 
 const REVEAL_MS = 7000;
 const RESOLVE_MS = 3500;
-const PICK_TIMEOUT_MS = 20000;
+const PICK_TIMEOUT_MS = 40000;
 
 interface DealCard { key: string; face: CardFace; trap: boolean }
 
@@ -36,7 +36,10 @@ export function memory(r: Room) {
     cards[id] = { key: def.key, face: { ...def.impostor }, trap: true };
   });
 
-  r.secret = { cards, order: shuffle(Object.keys(cards)), turn: -1, peeks: {}, skipId: r.secret?.memorySkip };
+  r.secret = {
+    cards, order: shuffle(Object.keys(cards)), turn: -1, peeks: {},
+    memoryAnswered: [], memoryClaims: [], skipId: r.secret?.memorySkip,
+  };
   r.game = { stage: 'reveal', matched: [], pickerId: null, pair: null, revealMs: REVEAL_MS, endsAt: Date.now() + REVEAL_MS, done: false };
   r.activeMinigameState = r.game;
   r.players.forEach(p => deal(r, p, true));
@@ -81,8 +84,7 @@ export function turn(r: Room) {
   const av = seeking(r);
   if (!pairLeft(r)) {
     const survivors = av.map(p => p.id);
-    survivors.forEach(id => { const p = r.players.find(x => x.id === id); if (p) award(r, p); });
-    return end(r, 'memory:finish', { survivors });
+    return finishMemory(r, survivors);
   }
   let found: string | null = null;
   for (let i = 0; i < s.order.length; i++) {
@@ -92,14 +94,59 @@ export function turn(r: Room) {
   }
   if (!found) {
     const survivors = av.map(p => p.id);
-    return end(r, 'memory:finish', { survivors });
+    return finishMemory(r, survivors, false);
   }
-  r.game = { ...g, stage: 'turn', pickerId: found, pair: null };
+  const endsAt = Date.now() + PICK_TIMEOUT_MS;
+  r.game = { ...g, stage: 'turn', pickerId: found, pair: null, endsAt };
   io.to(r.code).emit('memory:turn', { pickerId: found, pair: g.pair });
+  const picker = r.players.find(p => p.id === found);
+  if (picker) {
+    io.to(picker.sid).emit('memory:private_turn', {
+      canAnswer: !s.memoryAnswered.includes(found),
+    });
+  }
   sync(r);
   schedule(r, PICK_TIMEOUT_MS, () => {
-    if (r.game?.stage === 'turn' && r.game.pickerId === found) turn(r);
+    if (r.game?.stage === 'turn' && r.game.pickerId === found) {
+      const timedOut = r.players.find(p => p.id === found);
+      if (timedOut) penalize(r, timedOut, 1);
+      turn(r);
+    }
   });
+}
+
+function finishMemory(r: Room, survivors: string[], awardSurvivors = true) {
+  if (awardSurvivors) {
+    survivors.forEach(id => {
+      const p = r.players.find(x => x.id === id);
+      if (p) award(r, p);
+    });
+  }
+  for (const id of r.secret?.memoryClaims ?? []) {
+    const p = r.players.find(x => x.id === id);
+    if (p) award(r, p, 1, 'prize');
+  }
+  return end(r, 'memory:finish', { survivors });
+}
+
+/** Valida la respuesta en privado; la afirmación pública no confirma el rol real. */
+export function answerImpostor(r: Room, p: Player, isImpostor: boolean) {
+  const g = r.game, s = r.secret;
+  if (r.phase !== 'memory' || !g || g.stage !== 'turn' || g.done ||
+      g.pickerId !== p.id || typeof isImpostor !== 'boolean') return;
+  if (s.memoryAnswered.includes(p.id)) {
+    io.to(p.sid).emit('memory:answer_status', { accepted: false });
+    return;
+  }
+
+  s.memoryAnswered.push(p.id);
+  if (s.cards[p.id]?.trap === isImpostor) s.memoryClaims.push(p.id);
+  if (isImpostor) {
+    // Es solo lo que el jugador afirma; no comunica ni valida su carta real.
+    io.to(r.code).emit('memory:claim', { playerId: p.id });
+  }
+  io.to(p.sid).emit('memory:answer_status', { accepted: true });
+  turn(r);
 }
 
 export function choose(r: Room, p: Player, targetId: string) {

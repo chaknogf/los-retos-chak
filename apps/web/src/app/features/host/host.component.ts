@@ -35,16 +35,16 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     voice: 'Pasa el teléfono rápido usando el botón o los gestos habilitados. La papa acelera con cada pase. Quien la tenga cuando explote queda eliminado y pierde un punto; un escudo puede protegerlo.',
   },
   redgreen: {
-    how: 'Muévete cuando la luz esté verde y quédate completamente quieto cuando esté roja.',
+    how: 'Muévete con la luz verde y quédate quieto con la roja. Si no te mueves durante tres luces verdes seguidas, quedas eliminado.',
     reward: 'Quienes llegan al final sin ser detectados ganan 1 punto.',
-    loss: 'Moverse durante la luz roja te elimina de la ronda y te quita la oportunidad de ganar el punto; hay una breve ventana de gracia.',
-    voice: 'Muévete con la luz verde y quédate quieto con la luz roja. Quienes llegan al final ganan un punto. Si te detectan moviéndote en rojo, quedas eliminado y pierdes la oportunidad de ganar; hay una pequeña ventana de gracia.',
+    loss: 'Moverte en rojo o quedarte inmóvil durante tres luces verdes seguidas te elimina; hay una breve ventana de gracia al cambiar a rojo.',
+    voice: 'Muévete con la luz verde y quédate quieto con la luz roja. Si no te mueves durante tres luces verdes seguidas, quedarás eliminado. Quienes llegan al final ganan un punto; hay una pequeña ventana de gracia al cambiar a rojo.',
   },
   memory: {
-    how: 'En tu turno, elige a otro participante y compara las cartas reveladas.',
-    reward: 'Una pareja correcta da 1 punto a ambos. Los efectos especiales se anuncian al revelarse.',
-    loss: 'Elegir la carta impostora puede eliminarte y restarte 1 punto.',
-    voice: 'En tu turno, elige a otro participante para revelar y comparar sus cartas. Una pareja correcta da un punto a ambos. Cuidado con la carta impostora: puede eliminarte y hacerte perder un punto.',
+    how: 'En tu turno, elige una carta o afirma en voz alta «soy impostor» para despistar. Cualquiera puede decirlo; la sala no sabrá si es verdad ni verá tu carta.',
+    reward: 'Una pareja correcta da 1 punto a ambos. Si aciertas quién eres, ganas 1 punto al final.',
+    loss: 'Elegir la carta impostora puede eliminarte. Si no eliges ni respondes en 40 segundos, pierdes 1 punto y pasa el turno.',
+    voice: 'En tu turno, elige una carta o afirma en voz alta: soy impostor, para despistar. Cualquiera puede decirlo y la sala no sabrá si es verdad ni verá tu carta. Una pareja correcta da un punto a ambos. Si aciertas quién eres, ganas un punto al final. Si no eliges ni respondes en cuarenta segundos, pierdes un punto y pasa el turno. Cuidado con la carta impostora.',
   },
 };
 
@@ -338,6 +338,7 @@ export class HostComponent implements OnDestroy {
       return;
     }
 
+    void this.audio.unlock();
     const token = ++this.speakToken;
     window.speechSynthesis.cancel();
     const guide = ROUND_GUIDES[mode];
@@ -365,6 +366,7 @@ export class HostComponent implements OnDestroy {
   }
   startPending(mode: GameMode) {
     this.speakToken++;
+    void this.audio.unlock();
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
     this.reading.set(false);
     this.voiceUnavailable.set(false);

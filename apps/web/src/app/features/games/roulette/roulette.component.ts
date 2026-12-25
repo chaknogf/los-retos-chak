@@ -81,7 +81,7 @@ const LABELS: Record<string, string> = {
         }
       } @else {
         <div class="panel"><h2>{{ game.summary }}</h2></div>
-        @if (isHost()) { <button (click)="ws.send('host:prepare_mode', { mode: 'roulette' })">🎡 Girar otra vez</button> }
+        @if (isHost()) { <button (click)="ws.send('roulette:spin')">🎡 Girar otra vez</button> }
       }
     } @else {
       <div class="panel"><h2>La ruleta espera</h2><p>El anfitrión la hace girar</p></div>

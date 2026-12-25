@@ -8,7 +8,12 @@ const SEGMENTS: RouletteSegment[] = ['penitencia', 'premio', 'chiste', 'pandora'
 const DURATION_MS = 4000;
 
 export function spin(r: Room) {
-  const p = pick(live(r));
+  const players = live(r);
+  const previousId = r.phase === 'roulette' ? r.game?.playerId : undefined;
+  const candidates = players.length > 1
+    ? players.filter(player => player.id !== previousId)
+    : players;
+  const p = pick(candidates);
   if (!p) return;
   if (r.secret?.rouletteTriviaAnswer) {
     const { rouletteTriviaAnswer: _oldAnswer, ...rest } = r.secret;
