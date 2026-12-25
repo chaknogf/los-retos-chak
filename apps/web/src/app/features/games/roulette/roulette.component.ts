@@ -30,6 +30,9 @@ const LABELS: Record<string, string> = {
         <div class="card panel" [class.pandora]="game.segment === 'pandora'">
           <div class="tag">{{ label(game.segment) }}</div>
           <h2>{{ ws.name(game.playerId) }}</h2>
+          @if (game.playerId === ws.playerId()) {
+            <p class="chosen-note" role="status">🎯 ¡Te eligieron! Prepárate para jugar.</p>
+          }
           @if (game.card) {
             <p class="reto">{{ game.card.text }}</p>
             @if (game.segment === 'trivia') {
@@ -116,6 +119,8 @@ const LABELS: Record<string, string> = {
     .tag{display:inline-block;background:#1b0b2e;color:#fff;border-radius:999px;padding:4px 14px;font-size:.85rem;font-weight:800;margin-bottom:8px}
     .pandora{border:2px solid #a855f7;box-shadow:0 0 36px #a855f755}
     .reto{font-size:1.25rem;line-height:1.35;margin:6px 0 0}
+    .chosen-note{margin:8px 0;padding:9px 12px;border:1px solid #c8ff4d88;border-radius:12px;
+      background:#c8ff4d18;color:var(--lime);font-weight:900}
     .trivia-hint{margin:10px 0 0;font-size:.88rem;opacity:.85}
     .choice-hint{margin:10px 0 0;font-size:1rem;font-weight:800}
     .host-answer{margin:12px 0 0;padding:10px;border:1px dashed #c8ff4d66;border-radius:12px;
@@ -129,6 +134,7 @@ export class RouletteComponent implements OnDestroy {
   private feedback = inject(FeedbackService);
   private audio = inject(AudioService);
   private lastAngle = 0;
+  private chosenTimer?: ReturnType<typeof setTimeout>;
   private lastTriviaSeed: number | null = null;
   private removeTriviaListener = () => {};
   triviaAnswer = signal('');
@@ -161,10 +167,29 @@ export class RouletteComponent implements OnDestroy {
           window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         this.audio.rouletteTension(reduceMotion ? 850 : duration);
         this.feedback.flip();
+        if (this.chosenTimer) clearTimeout(this.chosenTimer);
+        const game = s?.activeMinigameState;
+        const playerId = this.ws.playerId();
+        if (game?.playerId === playerId && playerId) {
+          const seed = game.seed;
+          this.chosenTimer = setTimeout(() => {
+            this.chosenTimer = undefined;
+            const current = this.ws.state();
+            if (current?.phase === 'roulette' &&
+                current.activeMinigameState?.seed === seed &&
+                current.activeMinigameState?.playerId === playerId &&
+                !current.activeMinigameState?.done) {
+              this.feedback.chosen();
+            }
+          }, reduceMotion ? 80 : duration);
+        }
       }
     });
   }
-  ngOnDestroy() { this.removeTriviaListener(); }
+  ngOnDestroy() {
+    this.removeTriviaListener();
+    if (this.chosenTimer) clearTimeout(this.chosenTimer);
+  }
   g() { return this.ws.state()?.activeMinigameState; }
   isHost() { return this.ws.isHost(); }
   label(k: string) { return LABELS[k] ?? k; }

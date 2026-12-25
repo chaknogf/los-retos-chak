@@ -49,6 +49,12 @@ export class FeedbackService {
     this.pulse('rgba(200,255,77,.4)', 500);
   }
 
+  chosen() {
+    this.audio.chosen();
+    this.vibrate([110, 70, 190]);
+    this.pulse('rgba(200,255,77,.58)', 420);
+  }
+
   buzz() { this.audio.buzz(); this.vibrate(35); this.pulse('rgba(168,85,247,.3)', 120); }
   flip() { this.audio.flip(); this.vibrate(20); }
 }

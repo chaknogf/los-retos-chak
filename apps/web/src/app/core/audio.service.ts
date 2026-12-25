@@ -42,6 +42,10 @@ export class AudioService {
   }
   flip() { this.tone(520, 0.07, 'sine', 0.07, 760); }
   buzz() { this.tone(1100, 0.14, 'square', 0.18); }
+  chosen() {
+    this.tone(740, 0.18, 'triangle', 0.18, 990);
+    setTimeout(() => this.tone(990, 0.22, 'triangle', 0.16, 1175), 120);
+  }
 
   rouletteTension(durationMs = 4000) {
     if (this.muted() || !this.ctx) return;
