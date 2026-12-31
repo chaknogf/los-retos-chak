@@ -41,7 +41,6 @@ export function chaos(r: Room) {
       level: pick(['suave', 'picante', 'grupo'] as const),
       trap: !!Math.floor(Math.random() * 2),
       potatoRandom: !!Math.floor(Math.random() * 2),
-      potatoFuseSec: 20 + Math.floor(Math.random() * 40),
       graceMs: 350 + Math.floor(Math.random() * 151),
     });
     const c = r.config;
@@ -50,7 +49,7 @@ export function chaos(r: Room) {
       c.trap ? 'Memoria con trampa extra' : 'Memoria clásica',
       c.potatoRandom ? 'La papa salta al azar' : 'La papa va en orden',
       `Luz roja perdona ${c.graceMs} ms`,
-      c.potatoFuseSec ? `Fuso oculto de ${c.potatoFuseSec} s en la papa` : 'Sin fuso: el anfitrión detiene la papa',
+      'La papa tiene un fuso aleatorio de 46–119 s',
     ];
   }
   r.pendingMode = r.queue.pop()!;

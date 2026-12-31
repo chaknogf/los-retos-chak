@@ -104,10 +104,7 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
               <input type="range" min="350" max="1000" step="50" [value]="s.config.graceMs"
                 (input)="set('graceMs', +$any($event.target).value)">
             </label>
-            <label>Fuso oculto papa: {{ s.config.potatoFuseSec }} s (0 = solo host)
-              <input type="range" min="0" max="120" step="5" [value]="s.config.potatoFuseSec"
-                (input)="set('potatoFuseSec', +$any($event.target).value)">
-            </label>
+            <p>Fuso aleatorio de la papa: 46–119 s.</p>
             <div class="toggles">
               <label><input type="checkbox" [checked]="s.config.autoRotate" (change)="set('autoRotate', $any($event.target).checked)"> Rotación automática</label>
               <label><input type="checkbox" [checked]="s.config.trap" (change)="set('trap', $any($event.target).checked)"> Memoria «Con trampa»</label>

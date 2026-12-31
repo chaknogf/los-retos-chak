@@ -3,8 +3,17 @@ import { io, sync, schedule } from '../rooms/roomManager';
 import { randomInt } from 'node:crypto';
 import { live, award, eliminate, end } from './common';
 
-const ROUND_MS = 45000;
+// Permite que la regla de tres verdes consecutivas siga siendo alcanzable
+// con señales de 8–12 s y 4 s de calibración.
+const ROUND_MS = 90000;
 const CALIBRATE_MS = 4000;
+
+export function randomSignalDurationMs(
+  _signal: 'green' | 'red',
+  random: (min: number, max: number) => number = randomInt,
+) {
+  return random(8000, 12001);
+}
 
 export function redgreen(r: Room) {
   r.game = {
@@ -33,7 +42,7 @@ function light(r: Room, signal: 'green' | 'red') {
   }
   r.game = {
     ...g, signal, at: Date.now(), graceMs: r.config.graceMs,
-    durationMs: signal === 'green' ? 2000 + randomInt(2500) : 2800 + randomInt(2200),
+    durationMs: randomSignalDurationMs(signal),
   };
   r.activeMinigameState = r.game;
   io.to(r.code).emit('redgreen:signal', { ...r.game });

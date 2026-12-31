@@ -263,7 +263,7 @@ test('Luz roja: tres verdes seguidas sin movimiento eliminan solo a jugadores co
   assert.equal(after.players.find((p: any) => p.id === pids[2])?.isEliminatedInRound, false);
   assert.equal(after.players.find((p: any) => p.id === pids[3])?.isEliminatedInRound, false);
   assert.deepEqual(eliminated.map(event => event.playerId).sort(), pids.slice(0, 2).sort());
-}, { timeout: 45000 });
+}, { timeout: 90000 });
 
 test('Memoria social: privacidad de cartas, match/trap y turno ante desconexión', async () => {
   const { host, players, pids } = await makeRoom(6);

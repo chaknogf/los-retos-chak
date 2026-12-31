@@ -1,6 +1,12 @@
 import type { Room, Player } from '../types';
 import { io, sync, schedule, touch } from '../rooms/roomManager';
 import { pick, shuffle, live, byId, eliminate, penalize, end } from './common';
+import { randomInt } from 'node:crypto';
+
+export function randomPotatoFuseMs(random: (min: number, max: number) => number = randomInt) {
+  // Strictly greater than 45 s and less than 2 min: whole seconds 46–119.
+  return random(46, 120) * 1000;
+}
 
 function intervalMs(g: any) {
   return Math.max(350, 1000 - (g.passes ?? 0) * 60);
@@ -13,7 +19,7 @@ export function potato(r: Room) {
     r.secret.potatoDirection = 1;
   }
   r.game = { ring, holderId: ring[0], passes: 0, startedAt: Date.now(), done: false };
-  r.secret = { ...r.secret, fuse: r.config.potatoFuseSec };
+  r.secret = { ...r.secret, fuseRemainingMs: randomPotatoFuseMs() };
   tick(r);
 }
 
@@ -25,7 +31,10 @@ function tick(r: Room) {
     if (!r.game || r.game.done) return;
     touch(r);
     io.to(r.code).emit('potato:tick', { holderId: r.game.holderId, passes: r.game.passes, intervalMs: ms });
-    if (r.secret?.fuse && --r.secret.fuse <= 0) return explode(r);
+    if (typeof r.secret?.fuseRemainingMs === 'number') {
+      r.secret.fuseRemainingMs -= ms;
+      if (r.secret.fuseRemainingMs <= 0) return explode(r);
+    }
     tick(r);
   });
 }
