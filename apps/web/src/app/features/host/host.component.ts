@@ -13,14 +13,15 @@ const MODES: { id: GameMode; label: string }[] = [
   { id: 'potato', label: '🥔 Papa' },
   { id: 'redgreen', label: '🗿 Rojo/Verde' },
   { id: 'memory', label: '🃏 Memoria' },
+  { id: 'basta', label: '✍️ Basta' },
 ];
 
 const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string; voice: string }> = {
   roulette: {
     how: 'La ruleta elige al participante y el reto. El anfitrión confirma si se cumplió.',
-    reward: 'Penitencias y chistes cumplidos dan 1 punto; los premios y Pandora aplican su efecto.',
-    loss: 'En Trivia, el elegido puede declinar y perder sus puntos o aceptar: si falla, todos quedan en cero; si acierta, todos ganan 1 punto.',
-    voice: 'La ruleta elige quién juega y su reto. El anfitrión juzga si se cumple. En Trivia, el elegido decide: puede declinar y perder sus puntos, o aceptar. Si acierta, todos ganan un punto; si falla, todos pierden sus puntos.',
+    reward: 'La penitencia aparece en la mitad de los giros. Penitencias y chistes cumplidos dan 1 punto; los premios y Pandora aplican su efecto automáticamente al resolver.',
+    loss: 'Fallar u omitir una penitencia o un chiste resta 1 punto. En Trivia, si falla todos quedan en cero; si acierta, todos ganan 1 punto.',
+    voice: 'La ruleta tiene más penitencias: aparecen en la mitad de los giros. El anfitrión confirma el resultado y los puntos se asignan automáticamente. Fallar u omitir una penitencia o un chiste resta un punto. En Trivia, el elegido decide: si acierta, todos ganan un punto; si falla, todos pierden sus puntos.',
   },
   riddle: {
     how: 'Resuelve la pregunta. En modo buzzer, pulsa primero y responde en voz alta; en los otros modos, contesta en pantalla.',
@@ -46,6 +47,12 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     loss: 'Elegir la carta impostora puede eliminarte. Si no eliges ni respondes en 40 segundos, pierdes 1 punto y pasa el turno.',
     voice: 'En tu turno, elige una carta o afirma en voz alta: soy impostor, para despistar. Cualquiera puede decirlo y la sala no sabrá si es verdad ni verá tu carta. Una pareja correcta da un punto a ambos. Si aciertas quién eres, ganas un punto al final. Si no eliges ni respondes en cuarenta segundos, pierdes un punto y pasa el turno. Cuidado con la carta impostora.',
   },
+  basta: {
+    how: 'Todos completan nombre, animal, país o ciudad, comida y objeto con la letra al azar. Si alguien canta «¡Basta!», se cierra la ronda.',
+    reward: '10 puntos por respuesta válida única y 5 si alguien más escribió la misma respuesta. Los puntos se asignan automáticamente.',
+    loss: 'Las respuestas vacías o que no empiezan con la letra valen 0. La ronda también termina al acabarse el tiempo.',
+    voice: 'Jugaremos Basta. Escribe nombre, animal, país o ciudad, comida y objeto con la letra al azar. Cada respuesta válida y única da diez puntos; las repetidas dan cinco. Las respuestas incorrectas o vacías no suman. Cuando alguien termine puede cantar basta y cerramos la ronda.',
+  },
 };
 
 @Component({
@@ -55,17 +62,22 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
   template: `
     @if (authorized()) {
       @if (ws.state(); as s) {
+        <div class="host-layout">
+          <div class="host-content">
         <div class="lobby-top">
           <div><span class="kicker">CÓDIGO DE SALA</span><h1 class="code">{{ s.code }}</h1></div>
           @if (qr()) { <img class="qr" [src]="qr()" alt="QR para unirse"> }
         </div>
         <div class="grid">
           <button class="alt" (click)="copy()">📋 Copiar enlace</button>
-          <button class="alt" (click)="configOpen.set(!configOpen())">⚙️ Configurar</button>
+          <button class="alt" (click)="configOpen.set(!configOpen())"
+            [attr.aria-expanded]="configOpen()" [attr.aria-controls]="configOpen() ? 'host-config' : null">
+            {{ configOpen() ? '✕ Cerrar configuración' : '⚙️ Configurar' }}
+          </button>
         </div>
 
         @if (configOpen()) {
-          <div class="panel config">
+          <div class="panel config" id="host-config">
             <h3>Reglas de la sala</h3>
             <label>Nivel
               <select (change)="set('level', $any($event.target).value)">
@@ -179,23 +191,25 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
         }
 
         <app-game-view />
+          </div>
 
-        <div class="panel score">
-          <h3>Jugadores ({{ s.players.length }})</h3>
+        <aside class="panel score" aria-labelledby="score-title">
+          <h3 id="score-title">Marcador <span>· {{ s.players.length }} jugadores</span></h3>
           @for (p of sorted(s.players); track p.id) {
             <div class="row" [class.out]="!p.isConnected || p.isEliminatedInRound">
               <span class="emoji">{{ p.emoji }}</span>
               <span class="who">{{ p.name }} @if (p.shieldCount) { 🛡 }</span>
               <strong>{{ p.score }} pts</strong>
               <div class="delta">
-                <button (click)="score(p.id, -1)">−</button>
-                <button (click)="score(p.id, 1)">+</button>
+                <button [attr.aria-label]="'Restar un punto a ' + p.name" (click)="score(p.id, -1)">−</button>
+                <button [attr.aria-label]="'Sumar un punto a ' + p.name" (click)="score(p.id, 1)">+</button>
               </div>
             </div>
           } @empty { <p class="muted">Esperando jugadores… comparte el QR</p> }
-        </div>
+        </aside>
 
-        <button class="alt" (click)="ws.exit()">Salir de la sala</button>
+        <button class="alt host-exit" (click)="ws.exit()">↩ Salir de la sala</button>
+        </div>
       } @else { <p>Conectando con la sala…</p> }
     } @else {
       <div class="panel"><h2>No eres el anfitrión de esta sala</h2></div>
@@ -203,10 +217,15 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     }
   `,
   styles: [`
+    :host{display:block;min-width:0}
+    .host-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,330px);gap:18px;align-items:start}
+    .host-content{display:grid;gap:14px;min-width:0}
+    .host-layout>*{min-width:0}
     .lobby-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-    .kicker{font-size:.72rem;letter-spacing:.2em;opacity:.7;font-weight:800}
-    .code{font-size:3.4rem;letter-spacing:.18em;color:var(--lime)}
-    .qr{width:112px;height:112px;border-radius:16px;background:#fff;padding:6px}
+    .kicker{font-size:.72rem;letter-spacing:.2em;color:var(--cyan);font-weight:900}
+    .code{font-size:clamp(2.6rem,6vw,4rem);letter-spacing:.16em;color:var(--lime);font-variant-numeric:tabular-nums}
+    .qr{width:clamp(84px,12vw,112px);height:auto;aspect-ratio:1;border:1px solid #fff3;border-radius:16px;background:#fff;padding:6px}
+    .config,.picker,.score{border-color:#ffffff20}
     .panel{padding:14px 16px}
     .config{text-align:left;display:flex;flex-direction:column;gap:10px}
     .config h3{margin:4px 0;font-size:1rem}
@@ -219,8 +238,8 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     .chip.on{border-color:var(--lime)}
     .picker{text-align:left}
     .picker h3{margin:0 0 10px;font-size:1rem}
-    .game-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-    .game-choices button{padding:10px 8px;font-size:.88rem}
+    .game-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px}
+    .game-choices button{min-height:58px;padding:10px 12px;text-align:left;font-size:.9rem}
     .intro-card{text-align:left;border:2px solid #38f2d277;box-shadow:0 0 28px #38f2d21a}
     .intro-kicker{display:block;color:#38f2d2;font-size:.7rem;font-weight:900;letter-spacing:.14em}
     .intro-card h2{margin:5px 0 12px}
@@ -234,11 +253,22 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     .voice-picker select{width:100%;padding:9px;border:1px solid #ffffff30;border-radius:10px;background:#1b0b2e;color:#fff}
     .rules{border:1px solid #a855f7;font-size:.9rem;display:flex;flex-direction:column;gap:4px}
     .mult{background:var(--sun);color:#1b0b2e;font-weight:900;border-radius:14px;padding:8px}
-    .score{text-align:left} .score h3{margin:0 0 8px}
-    .row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff1a}
-    .row.out{opacity:.45} .emoji{font-size:1.5rem} .who{flex:1;font-weight:800}
-    .delta{display:flex;gap:4px} .delta button{width:34px;padding:6px;border-radius:10px;font-size:1rem}
-    .muted{opacity:.6;font-size:.9rem}
+    .score{position:sticky;top:14px;max-height:calc(100dvh - 28px);overflow:auto;text-align:left}
+    .score h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;margin:0 0 12px}
+    .score h3 span{color:var(--muted);font-size:.78rem;font-weight:600}
+    .row{display:grid;grid-template-columns:32px minmax(0,1fr) auto 84px;align-items:center;gap:8px;
+      margin:0 -4px;padding:7px 4px;border-bottom:1px solid #ffffff18}
+    .row.out{opacity:.48} .emoji{font-size:1.35rem;text-align:center} .who{min-width:0;overflow-wrap:anywhere;font-weight:800}
+    .row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+    .delta{display:flex;justify-content:flex-end;gap:4px}
+    .delta button{width:48px;min-height:48px;padding:4px;border-radius:12px;font-size:1rem}
+    .muted{color:var(--muted);font-size:.9rem}
+    .host-exit{grid-column:1/-1}
+    @media(max-width:760px){
+      .host-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+      .score{position:static;max-height:none;overflow:visible}
+      .host-exit{grid-column:auto}
+    }
   `],
 })
 export class HostComponent implements OnDestroy {

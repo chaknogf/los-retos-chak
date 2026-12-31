@@ -191,7 +191,7 @@ io.on('connection', (s: Socket) => {
       autoRotate: v => typeof v === 'boolean',
       cycleIndex: v => Number.isInteger(v) && v >= 0,
       cycle: v => Array.isArray(v) && v.length > 0 && v.length <= 20 &&
-        v.every(m => ['roulette', 'riddle', 'potato', 'redgreen', 'memory'].includes(m)),
+        v.every(m => ['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta'].includes(m)),
     };
     for (const k in ok) if (k in d && ok[k](d[k])) c[k] = d[k];
     M.sync(r);
@@ -205,7 +205,7 @@ io.on('connection', (s: Socket) => {
   };
 
   const prepareMode = (r: Room, mode: GameMode) => {
-    if (!['roulette', 'riddle', 'potato', 'redgreen', 'memory'].includes(mode)) {
+    if (!['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta'].includes(mode)) {
       throw new Error('Minijuego no válido');
     }
     const cycleIndex = r.config.cycle.indexOf(mode);
@@ -287,6 +287,17 @@ io.on('connection', (s: Socket) => {
     if (r.phase !== 'roulette') return;
     const outcome: ResolveOutcome = ['completado', 'fallido', 'omitido'].includes(d.outcome) ? d.outcome : 'omitido';
     G.rouletteResolve(r, outcome);
+  });
+
+  /* ---------- Basta ---------- */
+  player('basta:submit', (r, p, d) => {
+    if (r.phase === 'basta') G.submitBasta(r, p, d.answers);
+  });
+  player('basta:stop', (r, p, d) => {
+    if (r.phase === 'basta') G.stopBasta(r, p, d.answers);
+  });
+  host('basta:finish', r => {
+    if (r.phase === 'basta') G.finishBasta(r);
   });
 
   /* ---------- Adivinanzas ---------- */

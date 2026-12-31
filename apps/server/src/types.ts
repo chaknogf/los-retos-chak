@@ -2,7 +2,7 @@
  *  El servidor es la única fuente de verdad: puntajes, eliminaciones y fases.
  */
 
-export type Mode = 'lobby' | 'roulette' | 'riddle' | 'potato' | 'redgreen' | 'memory' | 'scoreboard';
+export type Mode = 'lobby' | 'roulette' | 'riddle' | 'potato' | 'redgreen' | 'memory' | 'basta' | 'scoreboard';
 export type GameMode = Exclude<Mode, 'lobby' | 'scoreboard'>;
 export type Level = 'suave' | 'picante' | 'grupo';
 export type Sensitivity = 'baja' | 'media' | 'alta';
@@ -136,6 +136,10 @@ export interface ClientToServerEvents {
   'roulette:trivia_choice': (data: { choice: 'accept' | 'decline' }) => void;
   'roulette:trivia_key': (data?: {}) => void;
 
+  'basta:submit': (data: { answers: Record<string, string> }) => void;
+  'basta:stop': (data: { answers: Record<string, string> }) => void;
+  'basta:finish': (data?: {}) => void;
+
   'riddle:start': (data: { mode: RiddleMode }) => void;
   'riddle:buzz': (data?: {}) => void;
   'riddle:answer': (data: { value: string }) => void;
@@ -167,6 +171,7 @@ export interface ServerToClientEvents {
   'roulette:result': (data: any) => void;
   'roulette:resolve': (data: any) => void;
   'roulette:trivia_host': (data: { answer: string; playerId: string }) => void;
+  'basta:result': (data: any) => void;
   'riddle:start': (data: any) => void;
   'riddle:reveal': (data: any) => void;
   'riddle:host_answer': (data: { answer: string; id: string }) => void;

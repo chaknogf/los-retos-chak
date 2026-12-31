@@ -98,9 +98,10 @@ import { CardFlipComponent } from '../../../shared/components/card-flip/card-fli
     }
   `,
   styles: [`
+    :host{display:grid;gap:12px;min-width:0}
     .panel.match{border:2px solid var(--lime)} .panel.trap{border:2px solid var(--pink)}
     .revealed{--card-w:min(42vw,180px)}
-    .muted{opacity:.65;font-size:.9rem}
+    .muted{color:var(--muted);font-size:.9rem}
     .private-answer{border:1px dashed #c8ff4d88}
     .private-answer p,.answer-note{font-size:.9rem;line-height:1.4}
     .answer-note{padding:9px 12px;border-radius:12px;background:#c8ff4d18;color:var(--lime);font-weight:800}

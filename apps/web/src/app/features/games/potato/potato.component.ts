@@ -39,7 +39,9 @@ import { FeedbackService } from '../../../core/feedback.service';
     }
   `,
   styles: [`
-    .potato{font-size:7rem;line-height:1.1;transition:transform .2s}
+    :host{display:grid;gap:12px;min-width:0}
+    .potato{display:grid;place-items:center;min-height:188px;border:1px solid #ffffff20;border-radius:28px;
+      background:radial-gradient(circle,#412438 0,#241433 60%);font-size:7rem;line-height:1.1;transition:transform .2s}
     .potato span{display:inline-block}
     .hot .span,.hot span{animation:shake .25s infinite alternate}
     .hot{animation:hot .5s infinite alternate}
@@ -47,10 +49,10 @@ import { FeedbackService } from '../../../core/feedback.service';
     @keyframes hot{from{filter:drop-shadow(0 0 8px #f97316)}to{filter:drop-shadow(0 0 32px #ef4444)}}
     @keyframes shake{from{transform:rotate(-8deg) scale(1)}to{transform:rotate(8deg) scale(1.08)}}
     @keyframes boom{to{transform:scale(1.6);opacity:0}}
-    .pass{font-size:1.5rem;padding:26px;touch-action:none}
+    .pass{min-height:76px;font-size:1.35rem;padding:22px;touch-action:none}
     .swipe{touch-action:none}
     .boom{border:2px solid var(--pink)}
-    .hint{color:var(--sun);font-weight:800} .muted{opacity:.6;font-size:.9rem}
+    .hint{color:var(--sun);font-weight:800} .muted{color:var(--muted);font-size:.9rem}
   `],
 })
 export class PotatoComponent implements OnDestroy {

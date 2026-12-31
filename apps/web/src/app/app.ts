@@ -66,7 +66,8 @@ const TAUNTS: Record<string, string> = {
       <div class="status">
         <span class="dot" [class.off]="!ws.online()"></span>
         <span>{{ ws.online() ? 'En vivo' : 'Conectando…' }}</span>
-        <button class="mute" (click)="audio.muted.set(!audio.muted())" [attr.aria-label]="'Silenciar'">
+        <button class="mute" (click)="audio.muted.set(!audio.muted())"
+          [attr.aria-label]="audio.muted() ? 'Activar sonido' : 'Silenciar'">
           {{ audio.muted() ? '🔇' : '🔊' }}
         </button>
       </div>
@@ -171,6 +172,7 @@ export class App implements OnDestroy {
       case 'potato':   return g?.done ? 'shock' : g?.holderId === this.ws.playerId() ? 'shy' : 'idle';
       case 'redgreen': return g?.done ? 'love' : g?.signal === 'red' ? 'serious' : 'talking';
       case 'memory':   return g?.done ? 'love' : g?.stage === 'resolve' ? 'shock' : 'shy';
+      case 'basta':    return g?.done ? 'love' : 'talking';
       case 'scoreboard': return 'love';
       default: return 'idle';
     }
@@ -282,11 +284,14 @@ export class App implements OnDestroy {
   taunt() { return TAUNTS[this.ws.state()?.phase ?? 'lobby'] ?? TAUNTS['lobby']; }
   screenClass() {
     const s = this.ws.state(), g = s?.activeMinigameState;
-    if (s?.paused) return 'paused';
-    if (!g || g.done) return '';
-    if (s?.phase === 'redgreen') return g.signal;
-    if (s?.phase === 'potato' && g.holderId === this.ws.playerId()) return 'hotscreen';
-    return '';
+    const classes: string[] = [];
+    if (s?.paused) classes.push('paused');
+    else if (g && !g.done) {
+      if (s?.phase === 'redgreen') classes.push(g.signal);
+      if (s?.phase === 'potato' && g.holderId === this.ws.playerId()) classes.push('hotscreen');
+    }
+    if (this.ws.isHost()) classes.push('host-screen');
+    return classes.join(' ');
   }
   async activate() {
     await this.audio.unlock();

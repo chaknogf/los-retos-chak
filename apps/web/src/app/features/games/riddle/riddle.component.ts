@@ -27,7 +27,8 @@ import { FeedbackService } from '../../../core/feedback.service';
           </div>
         } @else if (q.mode === 'text') {
           <div class="row">
-            <input #txt placeholder="Escribe tu respuesta" maxlength="40" [disabled]="isHost() || answered()" (keyup.enter)="answer(txt.value)">
+            <input #txt placeholder="Escribe tu respuesta" aria-label="Escribe tu respuesta para la adivinanza"
+              maxlength="40" [disabled]="isHost() || answered()" (keyup.enter)="answer(txt.value)">
             <button [disabled]="isHost() || answered()" (click)="answer(txt.value)">Enviar</button>
           </div>
         } @else if (q.buzzedId) {
@@ -53,9 +54,12 @@ import { FeedbackService } from '../../../core/feedback.service';
     }
   `,
   styles: [`
-    .top{display:flex;justify-content:space-between;align-items:center}
-    .tag{background:#a855f7;color:#fff;border-radius:999px;padding:4px 12px;font-size:.8rem;font-weight:800}
-    .time{font-size:1.4rem;font-weight:800;color:var(--lime)} .time.low{color:var(--pink)}
+    :host{display:grid;gap:12px;min-width:0}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+    .tag{background:#69408e;color:#fff;border:1px solid #dcb4ff55;border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:800}
+    .time{font-size:1.25rem;font-weight:900;color:var(--lime);font-variant-numeric:tabular-nums}
+    .time.low{color:#ff9ebe}
+    .panel>h2{max-width:38rem;margin-inline:auto;line-height:1.25}
     .stack{display:flex;flex-direction:column;gap:10px}
     .row{display:flex;gap:8px} .row input{flex:1}
     .buzz{border:2px solid var(--sun)} .win{border:2px solid var(--lime)}
@@ -63,8 +67,8 @@ import { FeedbackService } from '../../../core/feedback.service';
     .host-answer{margin-top:10px;padding:10px 12px;border:1px dashed #c8ff4d66;border-radius:12px;
       background:#c8ff4d0d;text-align:left;font-size:.88rem;color:#c8ff4d}
     .host-answer strong{color:#fff}
-    .big-btn{font-size:2rem;padding:26px}
-    .muted{opacity:.6;font-size:.85rem}
+    .big-btn{min-height:84px;font-size:2rem;padding:24px}
+    .muted{color:var(--muted);font-size:.85rem}
   `],
 })
 export class RiddleComponent implements OnDestroy {

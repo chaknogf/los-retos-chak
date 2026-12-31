@@ -2,9 +2,13 @@ import { randomInt } from 'node:crypto';
 import type { Room, Player, JokeSource, ResolveOutcome, RouletteSegment } from '../types';
 import { C } from '../data';
 import { io, sync } from '../rooms/roomManager';
-import { pick, fresh, live, connected, byId, award, checkChampion, end } from './common';
+import { pick, fresh, live, connected, byId, award, checkChampion, penalize, end } from './common';
 
-const SEGMENTS: RouletteSegment[] = ['penitencia', 'premio', 'chiste', 'pandora', 'trivia'];
+// La penitencia ocupa la mitad de la ruleta; conserva una casilla para cada otro reto.
+const SEGMENTS: RouletteSegment[] = [
+  'penitencia', 'premio', 'chiste', 'pandora', 'trivia',
+  'penitencia', 'trivia', 'penitencia', 'penitencia', 'penitencia',
+];
 const DURATION_MS = 4000;
 
 export function spin(r: Room) {
@@ -24,8 +28,8 @@ export function spin(r: Room) {
   const g: any = {
     playerId: p.id, segment,
     seed: randomInt(1e9),
-    // 5 segmentos de 72°, aterriza dentro del segmento elegido
-    angle: 1800 + i * 72 + 14 + randomInt(45),
+    // 10 segmentos de 36°, aterriza dentro del segmento elegido
+    angle: 1800 + i * 36 + 6 + randomInt(25),
     durationMs: DURATION_MS,
     serverTimestamp: Date.now(),
     endsAt: Date.now() + DURATION_MS,
@@ -196,11 +200,19 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
   } else if (outcome === 'fallido') {
     if (g.segment === 'trivia') {
       summary = settleTrivia(r, p, false);
+    } else if (g.segment === 'penitencia' || g.segment === 'chiste') {
+      penalize(r, p, 1);
+      summary = `${p.name} no completó el reto: −1 punto`;
     } else {
       summary = `${p.name} no completó el reto`;
     }
   } else {
-    summary = `${p.name} omitió el reto`;
+    if (g.segment === 'penitencia' || g.segment === 'chiste') {
+      penalize(r, p, 1);
+      summary = `${p.name} omitió el reto: −1 punto`;
+    } else {
+      summary = `${p.name} omitió el reto`;
+    }
   }
 
   end(r, 'roulette:resolve', { outcome, playerId: p.id, summary });

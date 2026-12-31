@@ -44,14 +44,17 @@ import { AudioService } from '../../../core/audio.service';
     }
   `,
   styles: [`
-    .signal{border-radius:28px;padding:26px 16px;min-height:230px;display:flex;flex-direction:column;
-      align-items:center;justify-content:center;gap:8px;transition:background .2s}
-    .green{background:#12964a} .red{background:#d7193f} .calibrate{background:#5b21b6}
-    .emoji{font-size:5.5rem;line-height:1}
-    .grace{font-weight:800;opacity:.9}
+    :host{display:grid;gap:12px;min-width:0}
+    .signal{border:1px solid #ffffff28;border-radius:28px;padding:26px 16px;min-height:250px;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:10px;transition:background .2s}
+    .green{background:linear-gradient(145deg,#16864e,#0b6037)} .red{background:linear-gradient(145deg,#bd244a,#79172f)}
+    .calibrate{background:linear-gradient(145deg,#7041ae,#452478)}
+    .emoji{font-size:clamp(4rem,18vw,6rem);line-height:1}
+    .signal h1{max-width:18ch;font-size:clamp(1.7rem,7vw,2.4rem);text-shadow:0 2px 14px #0004}
+    .grace{font-weight:900}
     .mini{font-size:.9rem}
     .out{border:2px solid var(--pink)}
-    .muted{opacity:.65;font-size:.85rem}
+    .muted{color:var(--muted);font-size:.85rem}
   `],
 })
 export class RedgreenComponent implements OnDestroy {

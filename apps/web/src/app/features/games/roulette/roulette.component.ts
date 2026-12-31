@@ -15,9 +15,11 @@ const LABELS: Record<string, string> = {
     @if (g(); as wheelGame) {
       @for (spin of [wheelGame]; track spin.seed) {
         <div class="wheel-wrap">
-          <div class="wheel" role="img" aria-label="Ruleta de retos girando"
+          <div class="wheel" role="img"
+            [attr.aria-label]="wheelGame.done ? 'Ruleta detenida en ' + label(wheelGame.segment) : 'Ruleta de retos girando'"
             [style.--a]="spin.angle + 'deg'" [style.--d]="spin.durationMs + 'ms'">
             <span>💥</span><span>🎁</span><span>😂</span><span>📦</span><span>🧠</span>
+            <span>💥</span><span>🧠</span><span>💥</span><span>💥</span><span>💥</span>
             <div class="wheel-center" aria-hidden="true">⚡</div>
           </div>
           <div class="pin">▼</div>
@@ -89,15 +91,23 @@ const LABELS: Record<string, string> = {
     }
   `,
   styles: [`
-    .wheel-wrap{position:relative;width:min(72vw,270px);margin:8px auto 16px;padding:9px;border-radius:50%;
+    :host{display:grid;gap:12px;min-width:0}
+    .wheel-wrap{position:relative;width:min(72vw,300px);margin:4px auto 8px;padding:9px;border-radius:50%;
       background:linear-gradient(145deg,#fff8c7,#ffc83d 38%,#e58d14 72%,#fff0a8);
       box-shadow:0 16px 38px #0009,0 0 28px #ffc83d35}
     .wheel{width:100%;aspect-ratio:1;border-radius:50%;position:relative;
-      background:
-        radial-gradient(circle at 32% 24%,#ffffff45,transparent 42%),
-        conic-gradient(var(--pink) 0 70deg,#fff7 70deg 72deg,var(--lime) 72deg 142deg,#fff7 142deg 144deg,
-          var(--sun) 144deg 214deg,#fff7 214deg 216deg,#7b2ff7 216deg 286deg,#fff7 286deg 288deg,
-          #38f2d2 288deg 358deg,#fff7 358deg 360deg);
+        background:
+          radial-gradient(circle at 32% 24%,#ffffff45,transparent 42%),
+          conic-gradient(var(--pink) 0 35deg,#fff7 35deg 36deg,
+            var(--lime) 36deg 71deg,#fff7 71deg 72deg,
+            var(--sun) 72deg 107deg,#fff7 107deg 108deg,
+            #7b2ff7 108deg 143deg,#fff7 143deg 144deg,
+            #38f2d2 144deg 179deg,#fff7 179deg 180deg,
+            var(--pink) 180deg 215deg,#fff7 215deg 216deg,
+            #38f2d2 216deg 251deg,#fff7 251deg 252deg,
+            var(--pink) 252deg 287deg,#fff7 287deg 288deg,
+            var(--pink) 288deg 323deg,#fff7 323deg 324deg,
+            var(--pink) 324deg 359deg,#fff7 359deg 360deg);
       border:5px solid #f6efff;box-shadow:inset 0 0 0 3px #ffffff50,inset 0 -12px 24px #17052655,0 5px 12px #160824aa;overflow:hidden;
       animation:spin var(--d,4s) cubic-bezier(.12,.72,.12,1) both}
     .wheel::before{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
@@ -105,10 +115,15 @@ const LABELS: Record<string, string> = {
     .wheel span{position:absolute;z-index:1;display:grid;place-items:center;width:34px;height:34px;font-size:1.75rem;
       filter:drop-shadow(0 2px 3px #0008)}
     .wheel span:nth-child(1){top:12%;left:62%}
-    .wheel span:nth-child(2){top:51%;left:75%}
-    .wheel span:nth-child(3){top:75%;left:calc(50% - 17px)}
-    .wheel span:nth-child(4){top:51%;left:12%}
-    .wheel span:nth-child(5){top:12%;left:24%}
+    .wheel span:nth-child(2){top:29%;left:77%}
+    .wheel span:nth-child(3){top:50%;left:81%}
+    .wheel span:nth-child(4){top:68%;left:76%}
+    .wheel span:nth-child(5){top:78%;left:58%}
+    .wheel span:nth-child(6){top:78%;left:25%}
+    .wheel span:nth-child(7){top:68%;left:8%}
+    .wheel span:nth-child(8){top:48%;left:7%}
+    .wheel span:nth-child(9){top:28%;left:12%}
+    .wheel span:nth-child(10){top:11%;left:31%}
     .wheel-center{position:absolute;z-index:2;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;
       width:54px;height:54px;border:4px solid #fff9;border-radius:50%;background:radial-gradient(circle at 35% 25%,#ffed91,#ed8c18 68%,#9c3d12);
       color:#fff;font-size:1.55rem;text-shadow:0 2px 4px #542000;box-shadow:0 4px 12px #170526a8,inset 0 2px 4px #fff8}
@@ -116,7 +131,7 @@ const LABELS: Record<string, string> = {
       -webkit-text-stroke:1px #fff4;text-shadow:0 3px 6px #000,0 0 12px #ffc83d99}
     @keyframes spin{to{transform:rotate(calc(var(--a,0deg) * -1))}}
     @media(prefers-reduced-motion:reduce){.wheel{animation-duration:1ms!important}}
-    .tag{display:inline-block;background:#1b0b2e;color:#fff;border-radius:999px;padding:4px 14px;font-size:.85rem;font-weight:800;margin-bottom:8px}
+    .tag{display:inline-flex;align-items:center;min-height:34px;background:#1b0b2e;color:#fff;border:1px solid #ffffff1f;border-radius:999px;padding:4px 14px;font-size:.85rem;font-weight:800;margin-bottom:8px}
     .pandora{border:2px solid #a855f7;box-shadow:0 0 36px #a855f755}
     .reto{font-size:1.25rem;line-height:1.35;margin:6px 0 0}
     .chosen-note{margin:8px 0;padding:9px 12px;border:1px solid #c8ff4d88;border-radius:12px;
@@ -127,6 +142,7 @@ const LABELS: Record<string, string> = {
       background:#c8ff4d0d;font-size:.95rem;font-weight:800}
     .host-answer span{display:block;color:var(--lime);font-size:.77rem}
     .judge-trivia button{font-size:.9rem}
+    @container game-stage (inline-size >= 520px){.wheel-wrap{width:min(30vw,340px)}.reto{font-size:1.45rem}}
   `],
 })
 export class RouletteComponent implements OnDestroy {

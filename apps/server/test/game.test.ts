@@ -376,7 +376,11 @@ test('Ruleta: trivia privada al host; el elegido acepta y el acierto da un punto
 
   const targetId = state.activeMinigameState.playerId;
   const scores = new Map(pids.map((id, i) => [id, i + 1]));
-  for (const [id, score] of scores) host.emit('host:override_score', { playerId: id, delta: score });
+  const current = latest.get(host);
+  for (const [id, score] of scores) {
+    const previous = current.players.find((p: any) => p.id === id).score;
+    host.emit('host:override_score', { playerId: id, delta: score - previous });
+  }
   const scored = await waitState(host, s => s.players.every((p: any) => p.score === scores.get(p.id)));
   const selectedPlayer = players[pids.indexOf(targetId)];
   const accepted = waitState(host, s => s.activeMinigameState?.triviaChoice === 'accepted');
@@ -405,7 +409,9 @@ test('Ruleta: no repite jugador en giros consecutivos', async () => {
     if (result.segment === 'trivia') {
       const selected = players[pids.indexOf(result.playerId)];
       const accepted = waitState(host, state =>
-        state.phase === 'roulette' && state.activeMinigameState?.triviaChoice === 'accepted');
+        state.phase === 'roulette' &&
+        state.activeMinigameState?.seed === result.seed &&
+        state.activeMinigameState?.triviaChoice === 'accepted');
       selected.emit('roulette:trivia_choice', { choice: 'accept' });
       await accepted;
     }
@@ -413,8 +419,77 @@ test('Ruleta: no repite jugador en giros consecutivos', async () => {
     const resolved = once(host, 'roulette:resolve');
     host.emit('roulette:resolve', { outcome: 'omitido' });
     await resolved;
+    await wait(160); // evita alcanzar el límite global de eventos del servidor
   }
 }, { timeout: 20000 });
+
+test('Ruleta: fallar una penitencia resta un punto automáticamente', async () => {
+  const { host, players, pids } = await makeRoom(3);
+  for (const playerId of pids) host.emit('host:override_score', { playerId, delta: 2 });
+  await waitState(host, s => s.players.every((p: any) => p.score === 2));
+
+  let result: any;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const spun = once<any>(host, 'roulette:result');
+    host.emit('roulette:spin');
+    result = await spun;
+    if (result.segment === 'penitencia') break;
+    if (result.segment === 'trivia') {
+      const selected = players[pids.indexOf(result.playerId)];
+      const accepted = waitState(host, state =>
+        state.phase === 'roulette' && state.activeMinigameState?.triviaChoice === 'accepted');
+      selected.emit('roulette:trivia_choice', { choice: 'accept' });
+      await accepted;
+    }
+    const resolved = once(host, 'roulette:resolve');
+    host.emit('roulette:resolve', { outcome: 'omitido' });
+    await resolved;
+    await wait(160);
+  }
+  assert.equal(result.segment, 'penitencia');
+  const beforeResolve = latest.get(host);
+  for (const playerId of pids) {
+    const score = beforeResolve.players.find((p: any) => p.id === playerId).score;
+    host.emit('host:override_score', { playerId, delta: 2 - score });
+  }
+  await waitState(host, s => s.players.every((p: any) => p.score === 2));
+  const settled = once<any>(host, 'roulette:resolve');
+  host.emit('roulette:resolve', { outcome: 'fallido' });
+  const resolution = await settled;
+  assert.match(resolution.summary, /−1 punto/);
+  const after = await waitState(host, s =>
+    s.players.find((p: any) => p.id === result.playerId)?.score === 1);
+  assert.equal(after.players.find((p: any) => p.id === result.playerId).score, 1);
+}, { timeout: 20000 });
+
+test('Basta: valida la letra, puntúa respuestas únicas y repetidas automáticamente', async () => {
+  const { host, players, pids } = await makeRoom(3);
+  host.emit('host:prepare_mode', { mode: 'basta' });
+  await waitState(host, s => s.pendingMode === 'basta');
+  host.emit('host:start_mode', { mode: 'basta' });
+  const started = await waitState(host, s =>
+    s.phase === 'basta' && !!s.activeMinigameState?.letter);
+  const { letter, categories } = started.activeMinigameState;
+  const answers = (word: string) => Object.fromEntries(
+    categories.map((category: string) => [category, `${letter}${word}`]),
+  );
+  const uniqueAnswers = answers('unica');
+  uniqueAnswers[categories[0]] = `${letter === 'A' ? 'B' : 'A'}fuera`;
+
+  players[0].emit('basta:submit', { answers: answers('compartida') });
+  players[1].emit('basta:submit', { answers: answers('compartida') });
+  const resultPromise = once<any>(host, 'basta:result');
+  players[2].emit('basta:stop', { answers: uniqueAnswers });
+  const result = await resultPromise;
+  assert.equal(result.results.find((x: any) => x.playerId === pids[0]).points, 25);
+  assert.equal(result.results.find((x: any) => x.playerId === pids[1]).points, 25);
+  assert.equal(result.results.find((x: any) => x.playerId === pids[2]).points, 40);
+  assert.equal(result.results.find((x: any) => x.playerId === pids[2]).pointsByCategory[categories[0]], 0);
+
+  const finalState = await waitState(host, s => s.phase === 'basta' && s.activeMinigameState?.done);
+  assert.deepEqual(finalState.players.map((p: any) => p.score), [25, 25, 40]);
+  assert.equal(JSON.stringify(finalState.activeMinigameState).includes('"answers"'), false);
+}, { timeout: 15000 });
 
 test('Memoria: cualquiera puede farolear que es impostor sin revelar el rol real', async () => {
   const { host, players, pids } = await makeRoom(3);
@@ -482,7 +557,11 @@ test('Ruleta: si el elegido declina Trivia, solo él pierde sus puntos', async (
   }
   assert.equal(state.activeMinigameState.segment, 'trivia');
 
-  for (const id of pids) host.emit('host:override_score', { playerId: id, delta: 5 });
+  const current = latest.get(host);
+  for (const id of pids) {
+    const score = current.players.find((p: any) => p.id === id).score;
+    host.emit('host:override_score', { playerId: id, delta: 5 - score });
+  }
   await waitState(host, s => s.players.every((p: any) => p.score === 5));
   const targetId = state.activeMinigameState.playerId;
   const target = players[pids.indexOf(targetId)];

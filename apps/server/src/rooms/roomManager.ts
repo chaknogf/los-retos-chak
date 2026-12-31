@@ -21,7 +21,7 @@ export function createRoom(sid: string): Room {
     phase: 'lobby', roundNumber: 0, players: [], paused: false, multiplier: 1, history: [],
     activeMinigameState: null, game: null, secret: null, used: new Set(), winner: null,
     config: {
-      cycle: ['roulette', 'riddle', 'potato', 'redgreen', 'memory'], cycleIndex: 0, autoRotate: false,
+      cycle: ['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta'], cycleIndex: 0, autoRotate: false,
       level: 'suave', sensitivity: 'media', scoring: 'points', graceMs: 450, trap: false,
       potatoFuseSec: 0, potatoRandom: false, wrongBuzzPenalty: false,
     },

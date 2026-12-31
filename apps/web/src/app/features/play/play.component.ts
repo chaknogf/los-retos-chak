@@ -36,13 +36,19 @@ import { GameViewComponent } from '../games/game-view.component';
     }
   `,
   styles: [`
-    .me-bar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;background:var(--card);text-align:left}
-    .avatar{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:2rem;color:#1b0b2e}
-    .mini{font-size:.85rem;opacity:.8} .badge{margin-left:auto;font-size:.7rem;font-weight:900;color:var(--pink)}
+    :host{display:grid;gap:14px;min-width:0}
+    .me-bar{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid #ffffff20;border-radius:20px;
+      background:linear-gradient(115deg,#2c1a40,var(--card));box-shadow:0 10px 24px #0003;text-align:left}
+    .avatar{width:54px;height:54px;flex:none;border:1px solid #ffffff30;border-radius:17px;display:grid;place-items:center;
+      font-size:2rem;color:#1b0b2e;box-shadow:inset 0 1px #fff8}
+    .mini{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+    .badge{margin-left:auto;padding:6px 9px;border:1px solid #ff4d9255;border-radius:999px;
+      background:#ff4d9216;font-size:.68rem;font-weight:900;color:#ff9ebe}
     .me-bar.out{opacity:.55}
-    .score{text-align:left;padding:14px 16px} .score h3{margin:0 0 8px}
-    .row{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid #ffffff1a}
-    .row.out{opacity:.45} .who{flex:1;font-weight:800}
+    .score{text-align:left;padding:16px 18px} .score h3{margin:0 0 8px;color:var(--cyan)}
+    .row{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 0;border-bottom:1px solid #ffffff18}
+    .row.out{opacity:.48} .who{flex:1;min-width:0;font-weight:800;overflow-wrap:anywhere}
+    .row strong{font-variant-numeric:tabular-nums}
   `],
 })
 export class PlayComponent implements OnDestroy {

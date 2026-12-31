@@ -118,19 +118,20 @@ pnpm dlx vercel@latest deploy --prod --yes --project web
 5. Memoria social: cartas y respuesta de rol privadas, `memory:peek`, match/trampa, +1 por respuesta correcta al cierre y penalización de 1 punto al agotar 40 segundos.
 6. Adivinanzas: buzzer bloquea a los demás; la respuesta se entrega solo al anfitrión antes de juzgar.
 7. CORS: dominios de producción y preview de Vercel Hobby (`https://*.vercel.app`) y rechazo de orígenes ajenos.
-8. Ruleta: volver a girar sincroniza el estado; la respuesta de Trivia solo la recibe el anfitrión; quien sale elegido puede aceptar (acierto: todos +1, fallo: todos a 0) o declinar (pierde sus puntos).
+8. Ruleta: la penitencia ocupa la mitad de los giros; fallar u omitir una penitencia o un chiste resta 1 punto. La respuesta de Trivia solo la recibe el anfitrión; quien sale elegido puede aceptar (acierto: todos +1, fallo: todos a 0) o declinar (pierde sus puntos).
 9. Inicio de ronda: el servidor deja el juego pendiente hasta que el anfitrión confirma después de leer/escuchar las instrucciones.
 10. Trivia grupal: se valida la decisión de aceptar/declinar y sus efectos de puntuación.
+11. Basta: letra aleatoria, respuestas con validación de inicial, 10 puntos por respuesta única y 5 por repetida; se cierra al entregar todos, por «¡Basta!» o por tiempo.
 
 ## Estructura
 
 ```
 apps/server/src/index.ts            # Socket.io, CORS, rate limits, sticky, /health
 apps/server/src/rooms/roomManager.ts# Map de salas, sanitize(), schedule()/setPaused(), TTL
-apps/server/src/games/*.ts          # common + 5 minijuegos + startMode/chaos
+apps/server/src/games/*.ts          # common + 6 minijuegos + startMode/chaos
 apps/server/src/data/*.json         # 6 paquetes de contenido
 apps/web/src/app/core/*.ts          # ws, sensors, audio, wakelock, feedback
-apps/web/src/app/features/...       # lobby, host, play y los 5 minijuegos
+apps/web/src/app/features/...       # lobby, host, play y los 6 minijuegos
 apps/web/src/app/shared/components/chak-pixel-face/  # cara OLED pixelada (7 emociones, Canvas)
 ```
 
@@ -140,9 +141,11 @@ apps/web/src/app/shared/components/chak-pixel-face/  # cara OLED pixelada (7 emo
 
 Al entrar un jugador nuevo a la sala, el anfitrión y los demás participantes ven un diálogo central «Bienvenido a los juegos» con la lista en vivo de participantes conectados. El jugador que acaba de entrar también ve el diálogo; puede cerrarlo o se cierra automáticamente tras unos segundos.
 
-El anfitrión puede elegir directamente uno de los cinco minijuegos. Cada selección deja la sala en una introducción previa con cómo jugar, cómo se premia y qué se pierde; la voz española del navegador la lee antes de que el servidor inicie la ronda. Se priorizan voces instaladas marcadas como naturales/mejoradas y femeninas; el anfitrión puede elegir otra voz española disponible en su dispositivo. La calidad depende de las voces del navegador/sistema. También puede omitir la lectura y empezar de inmediato. En navegadores sin voz, el texto queda visible y el anfitrión puede iniciar manualmente. Las rondas de rotación automática también se detienen en esa introducción hasta que el anfitrión la lea, la omita o la inicie manualmente.
+El anfitrión puede elegir directamente uno de los seis minijuegos. Cada selección deja la sala en una introducción previa con cómo jugar, cómo se premia y qué se pierde; la voz española del navegador la lee antes de que el servidor inicie la ronda. Se priorizan voces instaladas marcadas como naturales/mejoradas y femeninas; el anfitrión puede elegir otra voz española disponible en su dispositivo. La calidad depende de las voces del navegador/sistema. También puede omitir la lectura y empezar de inmediato. En navegadores sin voz, el texto queda visible y el anfitrión puede iniciar manualmente. Las rondas de rotación automática también se detienen en esa introducción hasta que el anfitrión la lea, la omita o la inicie manualmente.
 
-La ruleta incluye «🧠 Trivia grupal»: se lee una pregunta en voz alta y el anfitrión recibe la respuesta correcta de forma privada. El jugador elegido puede aceptar o declinar; al declinar queda en cero. Si acepta y acierta, todos ganan 1 punto; si falla, todos los marcadores quedan en cero. El giro incluye un tono breve de suspenso generado localmente, sujeto al control de silencio y a que el navegador haya habilitado el audio.
+La ruleta incluye «🧠 Trivia grupal»: se lee una pregunta en voz alta y el anfitrión recibe la respuesta correcta de forma privada. El jugador elegido puede aceptar o declinar; al declinar queda en cero. Si acepta y acierta, todos ganan 1 punto; si falla, todos los marcadores quedan en cero. La penitencia aparece en la mitad de los giros; fallarla u omitirla (igual que un chiste) resta 1 punto. El giro incluye un tono breve de suspenso generado localmente, sujeto al control de silencio y a que el navegador haya habilitado el audio.
+
+En Basta, todos responden cinco categorías con una letra aleatoria. Las respuestas vacías o con otra inicial valen 0; cada respuesta válida única suma automáticamente 10 puntos y cada repetida 5. La ronda termina cuando todos entregan, alguien canta «¡Basta!» o pasan 60 segundos.
 
 En Rojo/Verde, el dispositivo del anfitrión anuncia «Jugaremos... ¡Muévete! Luz verde» y reproduce un ritmo de fiesta original mientras la señal está verde; al cambiar a rojo, detiene ambos. Con sensor calibrado, tres luces verdes seguidas sin movimiento eliminan al jugador. En Memoria, quien tiene el turno puede afirmar en voz alta «soy impostor» para despistar: cualquiera puede decirlo, pero la afirmación nunca confirma su rol ni revela la carta. Una respuesta correcta da +1 al cierre. El inicio de turno tiene un aviso visual breve y vibración opcional del dispositivo. Si no responde ni elige una carta en 40 segundos, pierde 1 punto y pasa el turno.
 
