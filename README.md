@@ -1,6 +1,6 @@
 # Los Retos Chak
 
-Juego grupal multijugador en tiempo real para móvil (español): ruleta de retos, adivinanzas, papa caliente, luz roja/verde y memoria social con carta impostora. Sin registro: código de sala de 4 letras + QR, control por anfitrión en otra pantalla.
+Juego grupal multijugador en tiempo real para móvil (español): ruleta de retos, adivinanzas, papa caliente, luz roja/verde, memoria social con carta impostora, Basta y Chak-Clash 3. Sin registro: código de sala de 4 letras + QR, control por anfitrión en otra pantalla.
 
 - **Frontend**: Angular 19 standalone, mobile-first, PWA, en `apps/web` (Vercel).
 - **Backend**: Node.js + Socket.io en TypeScript, en `apps/server` (Fly.io), única fuente de verdad.
@@ -49,21 +49,22 @@ pnpm build          # build de producción de Angular
 
 ## Autoridad del servidor y contrato WebSocket
 
-El servidor mantiene `Map<roomCode, RoomState>` con TTL de 2 h sin actividad, `/health` y rate limiting por socket y por evento. **Nunca** se emiten `secret`, `sessionToken`, `sid`, `isImpostor` ni cartas de otros jugadores antes de `memory:reveal_pair`. Las respuestas de Adivinanzas y Trivia de la ruleta se envían antes del juicio únicamente al socket del anfitrión (`riddle:host_answer`, `roulette:trivia_host`); no forman parte del estado público. Los temporizadores pasan por `schedule()`/`setPaused()` para que la pausa del anfitrión compense `game.at` / `game.endsAt`.
+El servidor mantiene `Map<roomCode, RoomState>` con TTL de 2 h sin actividad, `/health` y rate limiting por socket y por evento. **Nunca** se emiten `secret`, `sessionToken`, `sid`, cartas ocultas ni elecciones de Clash3 antes de su revelación. Las cartas de Memoria se envían en privado y solo se revelan en `memory:reveal_pair`; la solución de Adivinanzas llega únicamente al socket del anfitrión (`riddle:host_answer`). Las sesiones desconectadas tienen una ventana de reconexión de 60 s. Los temporizadores de juego pasan por `schedule()`/`setPaused()` para que la pausa del anfitrión conserve el tiempo restante.
 
 Eventos principales:
 
 | Cliente → Servidor | Servidor → Cliente |
 | --- | --- |
 | `room:create`, `room:join`, `room:reconnect`, `room:leave` | `room:state`, `room:error`, `memory:deal`, `memory:turn`, `memory:reveal_pair` |
-| `host:start_cycle`, `host:next_mode`, `host:prepare_mode`, `host:start_mode`, `host:cancel_mode`, `host:config_update`, `host:chaos`, `host:pause`, `host:resume`, `host:show_scoreboard`, `host:back_to_lobby`, `host:override_score` | `roulette:spin`, `roulette:result`, `roulette:resolve`, `roulette:trivia_host`, `riddle:start`, `riddle:reveal`, `riddle:host_answer`, `potato:tick`, `potato:stop`, `redgreen:signal`, `redgreen:eliminated`, `redgreen:finish`, `player:eliminated` |
-| `roulette:spin`, `roulette:joke`, `roulette:resolve`, `roulette:trivia_key` | |
+| `host:start_cycle`, `host:next_mode`, `host:prepare_mode`, `host:start_mode`, `host:cancel_mode`, `host:config_update`, `host:chaos`, `host:pause`, `host:resume`, `host:show_scoreboard`, `host:back_to_lobby`, `host:override_score` | `roulette:spin`, `roulette:result`, `roulette:resolve`, `riddle:start`, `riddle:reveal`, `riddle:host_answer`, `potato:tick`, `potato:stop`, `redgreen:signal`, `redgreen:eliminated`, `redgreen:finish`, `player:eliminated` |
+| `roulette:spin`, `roulette:joke`, `roulette:resolve` | |
+| `duo:invite`, `duo:respond`, `clash3:choose`, `clash3:veto`, `clash3:react`, `clash3:sabotage`, `clash3:defend` | `duo:invited`, `clash3:defense`, `clash3:reveal`, `clash3:result`, `clash3:reaction` |
 | `riddle:start`, `riddle:buzz`, `riddle:answer`, `riddle:judge`, `riddle:answer_key` | |
 | `potato:start`, `potato:pass`, `potato:pause`, `potato:resume`, `potato:stop` | |
 | `redgreen:start`, `redgreen:moved` | |
 | `memory:start`, `memory:peek`, `memory:pick` | |
 
-Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.json`, `chistes.json`, `adivinanzas.json`, `trivia.json` (36 preguntas de ciencia, geografía, historia, arte y deportes), `pandora.json` y `memory_cards.json` (parejas normales y diseños impostores con icono, borde y patrón diferentes; conservan el color base).
+Paquetes de contenido en `apps/server/src/data/`: `penitencias.json`, `premios.json`, `chistes.json`, `adivinanzas.json`, `pandora.json` y `memory_cards.json` (parejas normales y diseños impostores con icono, borde y patrón diferentes; conservan el color base).
 
 ## Despliegue de Fly.io usando GitHub (recomendado)
 
@@ -118,32 +119,35 @@ pnpm dlx vercel@latest deploy --prod --yes --project web
 5. Memoria social: cartas y respuesta de rol privadas, `memory:peek`, match/trampa, +1 por respuesta correcta al cierre y penalización de 1 punto al agotar 40 segundos.
 6. Adivinanzas: buzzer bloquea a los demás; la respuesta se entrega solo al anfitrión antes de juzgar.
 7. CORS: dominios de producción y preview de Vercel Hobby (`https://*.vercel.app`) y rechazo de orígenes ajenos.
-8. Ruleta: la penitencia ocupa la mitad de los giros; fallar u omitir una penitencia o un chiste resta 1 punto. La respuesta de Trivia solo la recibe el anfitrión; quien sale elegido puede aceptar (acierto: todos +1, fallo: todos a 0) o declinar (pierde sus puntos).
+8. Ruleta: solo Penitencia, Premio, Chiste y Caja de Pandora; Pandora divide cada marcador con `Math.floor(score / 2)`.
 9. Inicio de ronda: el servidor deja el juego pendiente hasta que el anfitrión confirma después de leer/escuchar las instrucciones.
-10. Trivia grupal: se valida la decisión de aceptar/declinar y sus efectos de puntuación.
-11. Basta: letra aleatoria, respuestas con validación de inicial, 10 puntos por respuesta única y 5 por repetida; se cierra al entregar todos, por «¡Basta!» o por tiempo.
+10. Basta: letra aleatoria, respuestas con validación de inicial, 10 puntos por respuesta única y 5 por repetida; se cierra al entregar todos, por «¡Basta!» o por tiempo.
+11. Chak-Clash 3: las 25 combinaciones de cartas, selección privada, resolución autoritativa, revelación escalonada, y reglas de reconexión de 60 segundos.
+12. Corazones: cada punto ganado recupera un estado (máximo 3) y cada punto perdido resta uno; override del anfitrión también actualiza la vida.
 
 ## Estructura
 
 ```
 apps/server/src/index.ts            # Socket.io, CORS, rate limits, sticky, /health
 apps/server/src/rooms/roomManager.ts# Map de salas, sanitize(), schedule()/setPaused(), TTL
-apps/server/src/games/*.ts          # common + 6 minijuegos + startMode/chaos
+apps/server/src/games/*.ts          # common + 7 minijuegos + startMode/chaos
 apps/server/src/data/*.json         # 6 paquetes de contenido
 apps/web/src/app/core/*.ts          # ws, sensors, audio, wakelock, feedback
-apps/web/src/app/features/...       # lobby, host, play y los 6 minijuegos
+apps/web/src/app/features/...       # lobby, host, play y los 7 minijuegos
 apps/web/src/app/shared/components/chak-pixel-face/  # cara OLED pixelada (7 emociones, Canvas)
 ```
 
 ## Avatar de Chak
 
-`app-chak-pixel-face` dibuja en un `<canvas>` de 24×24 píxeles (`image-rendering: pixelated`, ~12 fps, sin assets) una pantalla OLED de cejas, ojos y boca con 7 emociones: `idle`, `talking` (visemes + onda de sonido), `laugh`, `love`, `shy`, `serious` y `shock`. La emoción se deriva en `app.ts` del estado autoritativo (`room:state` / `activeMinigameState`) y de reacciones puntuales (`roulette:result`, `potato:stop`, `redgreen:signal`, `memory:reveal_pair`, `player:eliminated`, `riddle:reveal`). Respeta `prefers-reduced-motion` y pausa el bucle cuando la pestaña está oculta. Sustituye al SVG estático `public/villana.svg`.
+`app-chak-pixel-face` dibuja en un `<canvas>` de 24×24 píxeles (`image-rendering: pixelated`, ~12 fps, sin assets) una pantalla OLED de cejas, ojos y boca con 7 emociones: `idle`, `talking` (visemes + onda de sonido), `laugh`, `love`, `shy`, `serious` y `shock`. La emoción se deriva en `app.ts` del estado autoritativo (`room:state` / `activeMinigameState`) y de reacciones puntuales (`roulette:result`, `potato:stop`, `redgreen:signal`, `memory:reveal_pair`, `clash3:reveal` / `clash3:result`, `player:eliminated`, `riddle:reveal`). Respeta `prefers-reduced-motion` y pausa el bucle cuando la pestaña está oculta. Sustituye al SVG estático `public/villana.svg`.
 
 Al entrar un jugador nuevo a la sala, el anfitrión y los demás participantes ven un diálogo central «Bienvenido a los juegos» con la lista en vivo de participantes conectados. El jugador que acaba de entrar también ve el diálogo; puede cerrarlo o se cierra automáticamente tras unos segundos.
 
-El anfitrión puede elegir directamente uno de los seis minijuegos. Cada selección deja la sala en una introducción previa con cómo jugar, cómo se premia y qué se pierde; la voz española del navegador la lee antes de que el servidor inicie la ronda. Se priorizan voces instaladas marcadas como naturales/mejoradas y femeninas; el anfitrión puede elegir otra voz española disponible en su dispositivo. La calidad depende de las voces del navegador/sistema. También puede omitir la lectura y empezar de inmediato. En navegadores sin voz, el texto queda visible y el anfitrión puede iniciar manualmente. Las rondas de rotación automática también se detienen en esa introducción hasta que el anfitrión la lea, la omita o la inicie manualmente.
+El anfitrión puede elegir directamente uno de los siete minijuegos. Cada selección deja la sala en una introducción previa con cómo jugar, cómo se premia y qué se pierde; la voz española del navegador la lee antes de que el servidor inicie la ronda. Se priorizan voces instaladas marcadas como naturales/mejoradas y femeninas; el anfitrión puede elegir otra voz española disponible en su dispositivo. La calidad depende de las voces del navegador/sistema. También puede omitir la lectura y empezar de inmediato. En navegadores sin voz, el texto queda visible y el anfitrión puede iniciar manualmente. Las rondas de rotación automática también se detienen en esa introducción hasta que el anfitrión la lea, la omita o la inicie manualmente.
 
-La ruleta incluye «🧠 Trivia grupal»: se lee una pregunta en voz alta y el anfitrión recibe la respuesta correcta de forma privada. El jugador elegido puede aceptar o declinar; al declinar queda en cero. Si acepta y acierta, todos ganan 1 punto; si falla, todos los marcadores quedan en cero. La penitencia aparece en la mitad de los giros; fallarla u omitirla (igual que un chiste) resta 1 punto. El giro incluye un tono breve de suspenso generado localmente, sujeto al control de silencio y a que el navegador haya habilitado el audio.
+La ruleta tiene cuatro categorías: Penitencia, Premio, Chiste y Caja de Pandora. Penitencia aparece en la mitad de los giros; fallarla u omitirla (igual que un chiste) resta 1 punto. La Pandora de reducción conserva `Math.floor(score / 2)` para positivos, negativos y cero. El giro incluye un tono breve de suspenso generado localmente, sujeto al control de silencio y a que el navegador haya habilitado el audio.
+
+Chak-Clash 3 usa únicamente las cartas Mono, Pirata, Robot, Ninja y Zombi. Cada una vence a las dos siguientes en el ciclo; se juega hasta tres rondas y gana quien llega primero a dos victorias. Hay FFA, invitación/auto-match de duelos, Lobo Solitario para un jugador sin pareja, Doble o nada, veto de carta, revelación escalonada, reacciones y sabotaje con tres segundos para defenderse. Las elecciones se guardan en el servidor y no se publican antes de revelarlas. Ganar activa una fanfarria tipo trompeta; perder activa vibración cuando el dispositivo la soporta.
 
 En Basta, todos responden cinco categorías con una letra aleatoria. Las respuestas vacías o con otra inicial valen 0; cada respuesta válida única suma automáticamente 10 puntos y cada repetida 5. La ronda termina cuando todos entregan, alguien canta «¡Basta!» o pasan 60 segundos.
 

@@ -6,11 +6,12 @@ import { PotatoComponent } from './potato/potato.component';
 import { RedgreenComponent } from './redgreen/redgreen.component';
 import { MemoryComponent } from './memory/memory.component';
 import { BastaComponent } from './basta/basta.component';
+import { Clash3Component } from './clash3/clash3.component';
 
 @Component({
   selector: 'app-game-view',
   standalone: true,
-  imports: [RouletteComponent, RiddleComponent, PotatoComponent, RedgreenComponent, MemoryComponent, BastaComponent],
+  imports: [RouletteComponent, RiddleComponent, PotatoComponent, RedgreenComponent, MemoryComponent, BastaComponent, Clash3Component],
   template: `
     <section class="game-stage" aria-label="Juego en curso">
       @switch (ws.state()?.phase) {
@@ -20,12 +21,13 @@ import { BastaComponent } from './basta/basta.component';
         @case ('redgreen') { <app-game-redgreen /> }
         @case ('memory') { <app-game-memory /> }
         @case ('basta') { <app-game-basta /> }
+        @case ('clash3') { <app-game-clash3 /> }
       }
     </section>
   `,
   styles: [`
     :host{display:block;min-width:0}
-    .game-stage{display:grid;gap:14px;min-width:0;container-type:inline-size}
+    .game-stage{display:grid;gap:14px;min-width:0;container:game-stage / inline-size}
   `],
 })
 export class GameViewComponent {

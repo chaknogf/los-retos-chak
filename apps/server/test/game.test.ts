@@ -207,8 +207,8 @@ test('Luz roja: ventana de gracia y eliminación por movimiento', async () => {
   host.emit('host:config_update', { graceMs: 450 });
   host.emit('redgreen:start');
 
-  // Calibración (4s) -> GREEN (2-4.5s) -> RED
-  const redState = await waitState(host, s => s.activeMinigameState?.signal === 'red', 14000);
+  // Calibración (4s) -> GREEN (8–12s) -> RED
+  const redState = await waitState(host, s => s.activeMinigameState?.signal === 'red', 20000);
   const red = redState.activeMinigameState;
   assert.equal(red.signal, 'red');
 
@@ -233,7 +233,7 @@ test('Luz roja: tres verdes seguidas sin movimiento eliminan solo a jugadores co
   players.slice(0, 3).forEach(player => player.emit('redgreen:sensor_ready'));
 
   let state = await waitState(host, s =>
-    s.phase === 'redgreen' && s.activeMinigameState?.signal === 'green', 12000);
+    s.phase === 'redgreen' && s.activeMinigameState?.signal === 'green', 18000);
   let greenAt = state.activeMinigameState.at;
   const eliminated: any[] = [];
   host.on('redgreen:eliminated', event => eliminated.push(event));
@@ -245,17 +245,17 @@ test('Luz roja: tres verdes seguidas sin movimiento eliminan solo a jugadores co
   for (let greenCount = 1; greenCount < 3; greenCount++) {
     const red = await waitState(host, s =>
       s.phase === 'redgreen' && s.activeMinigameState?.signal === 'red' &&
-      s.activeMinigameState.at > greenAt, 12000);
+      s.activeMinigameState.at > greenAt, 15000);
     state = await waitState(host, s =>
       s.phase === 'redgreen' && s.activeMinigameState?.signal === 'green' &&
-      s.activeMinigameState.at > red.activeMinigameState.at, 12000);
+      s.activeMinigameState.at > red.activeMinigameState.at, 15000);
     greenAt = state.activeMinigameState.at;
     reportMovement();
   }
 
   const after = await waitState(host, s =>
     s.phase === 'redgreen' && s.activeMinigameState?.signal === 'red' &&
-    s.activeMinigameState.at > greenAt, 12000);
+    s.activeMinigameState.at > greenAt, 15000);
   assert.deepEqual(
     after.players.filter((p: any) => p.isEliminatedInRound).map((p: any) => p.id).sort(),
     pids.slice(0, 2).sort(),
@@ -318,7 +318,7 @@ test('Memoria social: privacidad de cartas, match/trap y turno ante desconexión
   assert.equal(JSON.stringify(pair).includes('isImpostor'), false);
 }, { timeout: 35000 });
 
-test('Adivinanzas: buzzer bloquea a los demás y el host juzga', async () => {
+test('Adivinanzas: buzzer bloquea a los demás y el servidor valida la respuesta', async () => {
   const { host, players } = await makeRoom(6);
   const started = once(host, 'riddle:start');
   const hostAnswerPromise = once<any>(host, 'riddle:host_answer');
@@ -336,64 +336,24 @@ test('Adivinanzas: buzzer bloquea a los demás y el host juzga', async () => {
   players[1].emit('riddle:buzz');
   const locked = await waitState(host, s => !!s.activeMinigameState?.buzzedId);
   assert.equal(locked.activeMinigameState.buzzedId, st.players[0].id);
-  host.emit('riddle:judge', { ok: true });
-  const rev = await once(host, 'riddle:reveal');
-  assert.ok(rev.answer);
-  assert.deepEqual(rev.winners, [locked.activeMinigameState.buzzedId]);
-});
-
-test('Ruleta: trivia privada al host; el elegido acepta y el acierto da un punto a todos', async () => {
-  const { host, players, pids } = await makeRoom(6);
-  let leakedKey = false;
-  players.forEach(p => p.on('roulette:trivia_host', () => { leakedKey = true; }));
-  const hostKey = once<any>(host, 'roulette:trivia_host');
-
-  const spinUntilTrivia = async () => {
-    for (let attempt = 0; attempt < 36; attempt++) {
-      const resultPromise = once<any>(host, 'roulette:result');
-      host.emit('roulette:spin');
-      const result = await resultPromise;
-      const state = await waitState(host, s =>
-        s.phase === 'roulette' && s.activeMinigameState?.seed === result.seed);
-      assert.equal(state.activeMinigameState.segment, result.segment);
-      if (result.segment === 'trivia') return { result, state };
-      const done = once<any>(host, 'roulette:resolve');
-      host.emit('roulette:resolve', { outcome: 'omitido' });
-      await done;
-      await wait(160); // respeta el límite de eventos por segundo del servidor
-    }
-    throw new Error('La ruleta no seleccionó trivia tras 36 intentos');
-  };
-
-  const { state } = await spinUntilTrivia();
-  const key = await hostKey;
-  assert.ok(key.answer);
-  assert.equal(key.playerId, state.activeMinigameState.playerId);
-  assert.equal(state.activeMinigameState.card.answer, undefined);
-  assert.equal(JSON.stringify(state.activeMinigameState).includes(key.answer), false);
+  players[1].emit('riddle:answer', { value: hostAnswer.answer });
   await wait(100);
-  assert.equal(leakedKey, false, 'la clave de respuesta solo llega al anfitrión');
-
-  const targetId = state.activeMinigameState.playerId;
-  const scores = new Map(pids.map((id, i) => [id, i + 1]));
-  const current = latest.get(host);
-  for (const [id, score] of scores) {
-    const previous = current.players.find((p: any) => p.id === id).score;
-    host.emit('host:override_score', { playerId: id, delta: score - previous });
-  }
-  const scored = await waitState(host, s => s.players.every((p: any) => p.score === scores.get(p.id)));
-  const selectedPlayer = players[pids.indexOf(targetId)];
-  const accepted = waitState(host, s => s.activeMinigameState?.triviaChoice === 'accepted');
-  selectedPlayer.emit('roulette:trivia_choice', { choice: 'accept' });
-  await accepted;
-
-  const settled = once<any>(host, 'roulette:resolve');
-  host.emit('roulette:resolve', { outcome: 'completado' });
-  await settled;
-  const after = await waitState(host, s => s.activeMinigameState?.done === true &&
-    s.activeMinigameState?.segment === 'trivia');
-  assert.ok(after.players.every((p: any) => p.score === scores.get(p.id)! + 1));
-}, { timeout: 30000 });
+  assert.equal(latest.get(host).activeMinigameState.buzzedId, st.players[0].id);
+  players[0].emit('riddle:answer', { value: 'respuesta equivocada' });
+  const reopened = await waitState(host, s =>
+    s.activeMinigameState?.buzzedId === null &&
+    s.activeMinigameState?.excluded?.includes(st.players[0].id));
+  assert.equal(reopened.players.find((p: any) => p.id === st.players[0].id).score, 0);
+  players[0].emit('riddle:buzz');
+  players[1].emit('riddle:buzz');
+  const secondBuzz = await waitState(host, s => !!s.activeMinigameState?.buzzedId);
+  assert.equal(secondBuzz.activeMinigameState.buzzedId, st.players[1].id);
+  const revealPromise = once(host, 'riddle:reveal');
+  players[1].emit('riddle:answer', { value: hostAnswer.answer });
+  const rev = await revealPromise;
+  assert.ok(rev.answer);
+  assert.deepEqual(rev.winners, [secondBuzz.activeMinigameState.buzzedId]);
+});
 
 test('Ruleta: no repite jugador en giros consecutivos', async () => {
   const { host, players, pids } = await makeRoom(4);
@@ -406,14 +366,17 @@ test('Ruleta: no repite jugador en giros consecutivos', async () => {
     assert.notEqual(result.playerId, previousPlayerId, 'el jugador no debe repetirse consecutivamente');
     previousPlayerId = result.playerId;
 
-    if (result.segment === 'trivia') {
-      const selected = players[pids.indexOf(result.playerId)];
-      const accepted = waitState(host, state =>
-        state.phase === 'roulette' &&
-        state.activeMinigameState?.seed === result.seed &&
-        state.activeMinigameState?.triviaChoice === 'accepted');
-      selected.emit('roulette:trivia_choice', { choice: 'accept' });
-      await accepted;
+    if (['penitencia', 'chiste'].includes(result.segment)) {
+      assert.equal(result.card, null, 'el reto no se revela antes de aceptar');
+      const target = players[pids.indexOf(result.playerId)];
+      target.emit('roulette:challenge_response', { accept: true });
+      await waitState(host, s =>
+        s.activeMinigameState?.seed === result.seed && s.activeMinigameState?.accepted === true);
+      if (result.segment === 'chiste') {
+        target.emit('roulette:joke', { source: 'propio' });
+        await waitState(host, s =>
+          s.activeMinigameState?.seed === result.seed && !!s.activeMinigameState?.card);
+      }
     }
 
     const resolved = once(host, 'roulette:resolve');
@@ -434,12 +397,16 @@ test('Ruleta: fallar una penitencia resta un punto automáticamente', async () =
     host.emit('roulette:spin');
     result = await spun;
     if (result.segment === 'penitencia') break;
-    if (result.segment === 'trivia') {
-      const selected = players[pids.indexOf(result.playerId)];
-      const accepted = waitState(host, state =>
-        state.phase === 'roulette' && state.activeMinigameState?.triviaChoice === 'accepted');
-      selected.emit('roulette:trivia_choice', { choice: 'accept' });
-      await accepted;
+    if (['penitencia', 'chiste'].includes(result.segment)) {
+      const target = players[pids.indexOf(result.playerId)];
+      target.emit('roulette:challenge_response', { accept: true });
+      await waitState(host, s =>
+        s.activeMinigameState?.seed === result.seed && s.activeMinigameState?.accepted === true);
+      if (result.segment === 'chiste') {
+        target.emit('roulette:joke', { source: 'propio' });
+        await waitState(host, s =>
+          s.activeMinigameState?.seed === result.seed && !!s.activeMinigameState?.card);
+      }
     }
     const resolved = once(host, 'roulette:resolve');
     host.emit('roulette:resolve', { outcome: 'omitido' });
@@ -447,6 +414,10 @@ test('Ruleta: fallar una penitencia resta un punto automáticamente', async () =
     await wait(160);
   }
   assert.equal(result.segment, 'penitencia');
+  const target = players[pids.indexOf(result.playerId)];
+  target.emit('roulette:challenge_response', { accept: true });
+  await waitState(host, s =>
+    s.activeMinigameState?.seed === result.seed && s.activeMinigameState?.accepted === true);
   const beforeResolve = latest.get(host);
   for (const playerId of pids) {
     const score = beforeResolve.players.find((p: any) => p.id === playerId).score;
@@ -460,6 +431,57 @@ test('Ruleta: fallar una penitencia resta un punto automáticamente', async () =
   const after = await waitState(host, s =>
     s.players.find((p: any) => p.id === result.playerId)?.score === 1);
   assert.equal(after.players.find((p: any) => p.id === result.playerId).score, 1);
+}, { timeout: 20000 });
+
+test('Chak-Clash 3: acepta invitación, oculta elecciones y resuelve un duelo en el servidor', async () => {
+  const { host, players, pids } = await makeRoom(2);
+  host.emit('host:override_score', { playerId: pids[0], delta: -2 });
+  await waitState(host, s => s.players.find((p: any) => p.id === pids[0])?.hearts === 1);
+  host.emit('host:prepare_mode', { mode: 'clash3' });
+  await waitState(host, s => s.pendingMode === 'clash3');
+  host.emit('host:start_mode', { mode: 'clash3' });
+  await waitState(host, s => s.phase === 'clash3' && s.activeMinigameState?.stage === 'lobby');
+
+  const invited = once<any>(players[1], 'duo:invited');
+  players[0].emit('duo:invite', { targetPlayerId: pids[1] });
+  assert.equal((await invited).playerId, pids[0]);
+  players[1].emit('duo:respond', { fromPlayerId: pids[0], accept: true });
+  await waitState(host, s => s.activeMinigameState?.pairs?.length === 1);
+  const selecting = await waitState(host, s =>
+    s.phase === 'clash3' && s.activeMinigameState?.stage === 'select', 8000);
+
+  players[0].emit('clash3:veto', { card: 'zombi' });
+  const vetoed = await waitState(host, s => s.activeMinigameState?.vetoedCard === 'zombi');
+  players[0].emit('clash3:choose', { card: 'zombi' });
+  await wait(100);
+  assert.equal(latest.get(host).activeMinigameState.committedIds.includes(pids[0]), false);
+
+  const defenseEvent = once<any>(players[1], 'clash3:defense');
+  players[0].emit('clash3:sabotage', { targetPlayerId: pids[1] });
+  const defense = await defenseEvent;
+  assert.ok(defense.endsAt - Date.now() <= 3000 && defense.endsAt - Date.now() > 2000);
+  await waitState(host, s => s.activeMinigameState?.stage === 'defense');
+  players[1].emit('clash3:defend');
+  await waitState(host, s => s.activeMinigameState?.stage === 'select');
+
+  players[0].emit('clash3:choose', { card: 'mono' });
+  const committed = await waitState(host, s =>
+    s.activeMinigameState?.committedIds?.includes(pids[0]));
+  const privateState = JSON.stringify(committed.activeMinigameState);
+  assert.equal(privateState.includes('"mono"'), false);
+  assert.equal(privateState.includes('"robot"'), false);
+
+  const resultPromise = once<any>(host, 'clash3:result');
+  players[1].emit('clash3:choose', { card: 'robot' });
+  const result = await resultPromise;
+  assert.deepEqual(result.winners, [pids[0]]);
+  assert.deepEqual(result.losers, [pids[1]]);
+  const finalState = await waitState(host, s =>
+    s.activeMinigameState?.stage === 'result' && s.activeMinigameState?.round === 2);
+  assert.equal(finalState.players.find((p: any) => p.id === pids[0]).hearts, 2);
+  assert.equal(finalState.players.find((p: any) => p.id === pids[1]).hearts, 2);
+  assert.equal(selecting.activeMinigameState.format, 'duo');
+  assert.equal(vetoed.activeMinigameState.vetoUsedIds.includes(pids[0]), true);
 }, { timeout: 20000 });
 
 test('Basta: valida la letra, puntúa respuestas únicas y repetidas automáticamente', async () => {
@@ -539,41 +561,6 @@ test('Memoria: cualquiera puede farolear que es impostor sin revelar el rol real
   assert.equal(JSON.stringify(after).includes('memoryClaims'), false);
   assert.equal(after.activeMinigameState.pair, null);
 }, { timeout: 20000 });
-
-test('Ruleta: si el elegido declina Trivia, solo él pierde sus puntos', async () => {
-  const { host, players, pids } = await makeRoom(3);
-  let state: any;
-  for (let attempt = 0; attempt < 36; attempt++) {
-    const resultPromise = once<any>(host, 'roulette:result');
-    host.emit('roulette:spin');
-    const result = await resultPromise;
-    state = await waitState(host, s =>
-      s.phase === 'roulette' && s.activeMinigameState?.seed === result.seed);
-    if (result.segment === 'trivia') break;
-    const resolved = once<any>(host, 'roulette:resolve');
-    host.emit('roulette:resolve', { outcome: 'omitido' });
-    await resolved;
-    await wait(160);
-  }
-  assert.equal(state.activeMinigameState.segment, 'trivia');
-
-  const current = latest.get(host);
-  for (const id of pids) {
-    const score = current.players.find((p: any) => p.id === id).score;
-    host.emit('host:override_score', { playerId: id, delta: 5 - score });
-  }
-  await waitState(host, s => s.players.every((p: any) => p.score === 5));
-  const targetId = state.activeMinigameState.playerId;
-  const target = players[pids.indexOf(targetId)];
-  const finished = once<any>(host, 'roulette:resolve');
-  target.emit('roulette:trivia_choice', { choice: 'decline' });
-  const result = await finished;
-  assert.match(result.summary, /declinó y perdió sus 5 puntos/);
-
-  const after = await waitState(host, s => s.activeMinigameState?.done === true);
-  assert.equal(after.players.find((p: any) => p.id === targetId).score, 0);
-  assert.ok(after.players.filter((p: any) => p.id !== targetId).every((p: any) => p.score === 5));
-}, { timeout: 30000 });
 
 test('El anfitrión elige minijuego y el servidor espera la confirmación tras las instrucciones', async () => {
   const { host } = await makeRoom(3);

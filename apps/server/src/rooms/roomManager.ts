@@ -5,11 +5,14 @@ import type { Room, Player, PublicRoomState, PublicPlayer, GameMode } from '../t
 export const rooms = new Map<string, Room>();
 export let io: Server;
 export const setIo = (s: Server) => { io = s };
+export const RECONNECT_WINDOW_MS = 60_000;
+export const reconnectWindowOpen = (expiresAt?: number, now = Date.now()) =>
+  expiresAt === undefined || expiresAt >= now;
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const COLORS = ['#ff3d8b', '#c8ff4d', '#38bdf8', '#ffc83d', '#a855f7', '#22c55e', '#fb7185', '#f97316'];
 const EMOJIS = '🦊 🐼 🐸 🐙 🦁 🐵 🦄 🐨 🐯 🐰 🐧 🦉 🧑‍🚀 🧑‍🍳 🧑‍🚒 🕵️ 🧑‍🎨 🧑‍🔬 🧙 🥷 🧜 🤖 👽 🤠'.split(' ');
-const FORBIDDEN_PUBLIC_KEYS = new Set(['secret', 'fuse', 'sessionToken', 'sid', 'isImpostor', 'answer', 'answers', 'order', 'turn', 'cards']);
+const FORBIDDEN_PUBLIC_KEYS = new Set(['secret', 'fuse', 'sessionToken', 'sid', 'reconnectExpiresAt', 'isImpostor', 'answer', 'answers', 'order', 'turn', 'cards']);
 
 export function createRoom(sid: string): Room {
   if (rooms.size >= 500) throw new Error('Servidor lleno, intenta de nuevo en unos minutos');
@@ -21,7 +24,7 @@ export function createRoom(sid: string): Room {
     phase: 'lobby', roundNumber: 0, players: [], paused: false, multiplier: 1, history: [],
     activeMinigameState: null, game: null, secret: null, used: new Set(), winner: null,
     config: {
-      cycle: ['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta'], cycleIndex: 0, autoRotate: false,
+      cycle: ['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta', 'clash3'], cycleIndex: 0, autoRotate: false,
       level: 'suave', sensitivity: 'media', scoring: 'points', graceMs: 450, trap: false,
       potatoFuseSec: 0, potatoRandom: false, wrongBuzzPenalty: false,
     },
@@ -39,7 +42,7 @@ export function addPlayer(r: Room, sid: string, name: string, color: string): Pl
     emoji: pool.length ? pool[randomInt(pool.length)] : '🎲',
     id: randomUUID(), sessionToken: randomUUID(), sid, name: clean,
     avatarColor: /^#[0-9a-f]{6}$/i.test(color) ? color : COLORS[r.players.length % COLORS.length],
-    score: 0, isHost: false, isConnected: true,
+    score: 0, isHost: false, isConnected: true, hearts: 3,
     // quien entra a media ronda espera a la siguiente
     isEliminatedInRound: r.phase !== 'lobby', streak: 0, shieldCount: 0,
   };
@@ -67,7 +70,7 @@ export function publicGame(r: Room): any {
 export function sync(r: Room) {
   r.lastActivityAt = Date.now();
   const { code, phase, roundNumber, config, paused, multiplier, winner, pendingMode, history, rules } = r;
-  const players: PublicPlayer[] = r.players.map(({ sessionToken, sid, ...p }) => p);
+  const players: PublicPlayer[] = r.players.map(({ sessionToken, sid, reconnectExpiresAt: _expires, ...p }) => p);
   const state: PublicRoomState = {
     code, phase, roundNumber, config: { ...config, cycle: [...config.cycle] },
     paused, multiplier, winner, pendingMode, history: [...history], rules,
@@ -106,8 +109,9 @@ export function setPaused(r: Room, paused: boolean) {
   } else {
     const pausedFor = Date.now() - ((r as any).pausedAt ?? Date.now());
     // Compensa marcas de tiempo de fase/gracia para que la pausa no consuma ventanas
-    if (r.game?.at) r.game.at += pausedFor;
-    if (r.game?.endsAt) r.game.endsAt += pausedFor;
+    for (const key of ['at', 'endsAt', 'lobbyEndsAt', 'defenseEndsAt']) {
+      if (typeof r.game?.[key] === 'number') r.game[key] += pausedFor;
+    }
     const t = r.timer;
     if (t) {
       const left = t.left;
@@ -133,6 +137,11 @@ export function disconnectRoom(r: Room) {
 
 setInterval(() => {
   for (const r of rooms.values()) {
+    const remaining = r.players.filter(p => p.isConnected || reconnectWindowOpen(p.reconnectExpiresAt));
+    if (remaining.length !== r.players.length) {
+      r.players = remaining;
+      sync(r);
+    }
     if (Date.now() - r.lastActivityAt > 2 * 3600e3) disconnectRoom(r);
   }
-}, 300e3).unref();
+}, 5_000).unref();

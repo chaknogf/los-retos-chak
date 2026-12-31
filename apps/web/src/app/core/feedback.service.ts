@@ -49,6 +49,16 @@ export class FeedbackService {
     this.pulse('rgba(200,255,77,.4)', 500);
   }
 
+  clashWin() {
+    this.audio.trumpet();
+    this.pulse('rgba(200,255,77,.52)', 650);
+  }
+
+  clashLoss() {
+    this.vibrate([240, 80, 360]);
+    this.pulse('rgba(215,25,63,.58)', 520);
+  }
+
   chosen() {
     this.audio.chosen();
     this.vibrate([110, 70, 190]);

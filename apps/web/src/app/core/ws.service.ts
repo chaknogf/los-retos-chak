@@ -54,7 +54,7 @@ export class WsService {
       this.error.set(e.message);
       // Si falla una sesión guardada, límpiala sin perder el código de invitación
       // con el que el usuario pudo haber abierto esta pestaña.
-      if (e.event === 'room:reconnect' && this.me() && /expirada|inválida|no encontrada/i.test(e.message)) {
+        if (e.event === 'room:reconnect' && this.me() && /expirad[ao]|expiró|inválida|no encontrada/i.test(e.message)) {
         const tree = this.router.parseUrl(this.router.url);
         const segments = tree.root.children['primary']?.segments.map(segment => segment.path) ?? [];
         const routeCode = ['host', 'play'].includes(segments[0]) ? segments[1] : '';
@@ -87,6 +87,10 @@ export class WsService {
     });
     this.socket.on('riddle:reveal', (v: any) => {
       if (v.winners?.includes(this.playerId())) this.feedback.victory();
+    });
+    this.socket.on('clash3:result', (v: any) => {
+      if (v.winners?.includes(this.playerId())) this.feedback.clashWin();
+      else if (v.losers?.includes(this.playerId())) this.feedback.clashLoss();
     });
   }
 

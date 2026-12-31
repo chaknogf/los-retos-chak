@@ -1,20 +1,22 @@
 import type { Room, GameMode } from '../types';
 import { connected, pick, shuffle, start, setAutoNext } from './common';
-import { spin, joke, resolve as rouletteResolve, chooseTrivia, sendTriviaKey } from './roulette';
+import { spin, joke, challengeResponse, resolve as rouletteResolve } from './roulette';
 import { riddleStart, buzz, judge, answer, sendAnswerToHost } from './riddle';
 import { potato, pass, explode as potatoExplode, left as potatoLeft } from './potato';
 import { redgreen, moved, sensorReady as redgreenSensorReady } from './redgreen';
 import { memory, deal, peek, choose, answerImpostor as memoryAnswerImpostor, left as memoryLeft } from './memory';
 import { startBasta, submitBasta, stopBasta, finishBasta } from './basta';
+import { startClash3 } from './clash3';
 import { cycleMode, setPaused, sync } from '../rooms/roomManager';
 
 export * from './common';
-export { spin, joke, rouletteResolve, chooseTrivia, sendTriviaKey };
+export { spin, joke, challengeResponse, rouletteResolve };
 export { riddleStart, buzz, judge, answer, sendAnswerToHost };
 export { potato, pass, potatoExplode, potatoLeft };
 export { redgreen, moved, redgreenSensorReady };
 export { memory, deal, peek, choose, memoryAnswerImpostor, memoryLeft };
 export { startBasta, submitBasta, stopBasta, finishBasta };
+export * from './clash3';
 
 export function startMode(r: Room, mode: GameMode) {
   start(r, mode);
@@ -22,6 +24,7 @@ export function startMode(r: Room, mode: GameMode) {
   if (mode === 'redgreen') redgreen(r);
   if (mode === 'memory') memory(r);
   if (mode === 'basta') startBasta(r);
+  if (mode === 'clash3') startClash3(r);
   sync(r);
 }
 
@@ -36,7 +39,7 @@ setAutoNext(r => {
 export function chaos(r: Room) {
   if (connected(r).length < 3) throw new Error('Mínimo 3 jugadores para el Caos Chak');
   if (!r.queue?.length) {
-    r.queue = shuffle<GameMode>(['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta']);
+    r.queue = shuffle<GameMode>(['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta', 'clash3']);
     Object.assign(r.config, {
       level: pick(['suave', 'picante', 'grupo'] as const),
       trap: !!Math.floor(Math.random() * 2),

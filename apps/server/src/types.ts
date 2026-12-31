@@ -2,7 +2,7 @@
  *  El servidor es la única fuente de verdad: puntajes, eliminaciones y fases.
  */
 
-export type Mode = 'lobby' | 'roulette' | 'riddle' | 'potato' | 'redgreen' | 'memory' | 'basta' | 'scoreboard';
+export type Mode = 'lobby' | 'roulette' | 'riddle' | 'potato' | 'redgreen' | 'memory' | 'basta' | 'clash3' | 'scoreboard';
 export type GameMode = Exclude<Mode, 'lobby' | 'scoreboard'>;
 export type Level = 'suave' | 'picante' | 'grupo';
 export type Sensitivity = 'baja' | 'media' | 'alta';
@@ -11,7 +11,56 @@ export type RiddleMode = 'buzzer' | 'mc' | 'text';
 export type JokeSource = 'propio' | 'sugerir';
 export type ResolveOutcome = 'completado' | 'fallido' | 'omitido';
 export type PairResult = 'match' | 'trap' | 'miss';
-export type RouletteSegment = 'penitencia' | 'premio' | 'chiste' | 'pandora' | 'trivia';
+export type RouletteSegment = 'penitencia' | 'premio' | 'chiste' | 'pandora';
+export type RouletteChallengeCategory = 'baile_absurdo' | 'imitar_animal' | 'penitencia_social' | 'relevo_grupal' | 'pandora_fiesta';
+export type RouletteIntensity = 'suave' | 'picante' | 'grupo';
+export type RoulettePoseTarget = 'movement' | 'gesture' | 'balance' | 'none';
+export type RouletteCameraAngle = 'front' | 'left' | 'right' | 'rear' | 'unknown';
+export type Clash3Card = 'mono' | 'pirata' | 'robot' | 'ninja' | 'zombi';
+
+export interface RouletteChallenge {
+  id: string;
+  category: RouletteChallengeCategory;
+  title: string;
+  instructions: string;
+  durationSec: number;
+  intensity: RouletteIntensity;
+  usesCamera: boolean;
+  poseTarget: RoulettePoseTarget;
+}
+
+/** Solo metadatos de pose; nunca contiene imagen, vídeo ni landmarks sin procesar. */
+export interface RoulettePoseSample {
+  roundId: string;
+  challengeId: string;
+  cameraId: string;
+  angle: RouletteCameraAngle;
+  sampledAt: number;
+  visibility: number;
+  confidence: number;
+  poseScore: number;
+}
+
+/** `receivedAt` se asigna en el servidor y es el único reloj usado para validar la ventana. */
+export interface ReceivedRoulettePoseSample extends RoulettePoseSample {
+  receivedAt: number;
+}
+
+export interface RoulettePoseFusion {
+  score: number | null;
+  coverage: number;
+  coverageBonus: number;
+  angles: RouletteCameraAngle[];
+  acceptedSamples: number;
+  rejectedSamples: number;
+}
+
+export interface RouletteEffortSample {
+  roundId: string;
+  challengeId: string;
+  receivedAt: number;
+  effortScore: number;
+}
 
 export interface Player {
   id: string;
@@ -26,6 +75,8 @@ export interface Player {
   isEliminatedInRound: boolean;
   streak: number;
   shieldCount: number;
+  hearts: number;
+  reconnectExpiresAt?: number;
 }
 
 export interface Champion {
@@ -35,7 +86,7 @@ export interface Champion {
   score: number;
 }
 
-export type PublicPlayer = Omit<Player, 'sessionToken' | 'sid'>;
+export type PublicPlayer = Omit<Player, 'sessionToken' | 'sid' | 'reconnectExpiresAt'>;
 
 export interface CycleConfig {
   cycle: GameMode[];
@@ -63,6 +114,7 @@ export interface Room {
   code: string;
   hostSessionId: string; // sid del socket anfitrión actual
   hostToken: string;     // NUNCA se emite
+  hostReconnectExpiresAt?: number;
   createdAt: number;
   lastActivityAt: number;
   phase: Mode;
@@ -105,7 +157,6 @@ export interface Penitencia { id: string; text: string; level: Level; requiresHo
 export interface Premio { id: string; text: string; points: number; effect: string | null }
 export interface Chiste { id: string; text: string }
 export interface Adivinanza { id: string; prompt: string; answer: string; options: string[] }
-export interface TriviaQuestion { id: string; question: string; answer: string }
 export interface PandoraEvent { id: string; text: string; effect: string; rule: string }
 export interface CardFace { icon: string; color: string; rotate: number; badge: string; border: string; scale: number; pattern: string }
 export interface MemoryCardDef { key: string; label: string; normal: CardFace; impostor: CardFace }
@@ -131,10 +182,16 @@ export interface ClientToServerEvents {
   'host:back_to_lobby': (data?: {}) => void;
 
   'roulette:spin': (data?: {}) => void;
+  'roulette:challenge_response': (data: { accept: boolean }) => void;
   'roulette:joke': (data: { source: JokeSource }) => void;
   'roulette:resolve': (data: { outcome: ResolveOutcome }) => void;
-  'roulette:trivia_choice': (data: { choice: 'accept' | 'decline' }) => void;
-  'roulette:trivia_key': (data?: {}) => void;
+  'duo:invite': (data?: { targetPlayerId?: string }) => void;
+  'duo:respond': (data: { fromPlayerId: string; accept: boolean }) => void;
+  'clash3:choose': (data: { card: Clash3Card; doubleDown?: boolean }) => void;
+  'clash3:veto': (data: { card: Clash3Card }) => void;
+  'clash3:react': (data: { reaction: '🔥' | '👏' | '😈' | '😱' }) => void;
+  'clash3:sabotage': (data: { targetPlayerId: string }) => void;
+  'clash3:defend': (data?: {}) => void;
 
   'basta:submit': (data: { answers: Record<string, string> }) => void;
   'basta:stop': (data: { answers: Record<string, string> }) => void;
@@ -167,10 +224,16 @@ export interface ServerToClientEvents {
   'room:state': (state: PublicRoomState) => void;
   'room:error': (err: { event?: string; message: string }) => void;
   'player:eliminated': (data: { reason: string }) => void;
+  'player:disconnected': (data: { playerId: string }) => void;
+  'player:reconnected': (data: { playerId: string }) => void;
 
   'roulette:result': (data: any) => void;
   'roulette:resolve': (data: any) => void;
-  'roulette:trivia_host': (data: { answer: string; playerId: string }) => void;
+  'duo:invited': (data: { playerId: string; name: string }) => void;
+  'clash3:defense': (data: { attackerId: string; endsAt: number }) => void;
+  'clash3:reveal': (data: { playerId: string; card: Clash3Card }) => void;
+  'clash3:result': (data: any) => void;
+  'clash3:reaction': (data: { playerId: string; reaction: string }) => void;
   'basta:result': (data: any) => void;
   'riddle:start': (data: any) => void;
   'riddle:reveal': (data: any) => void;

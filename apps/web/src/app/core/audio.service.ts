@@ -42,6 +42,11 @@ export class AudioService {
   victory() {
     [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, 'triangle', 0.18), i * 110));
   }
+  trumpet() {
+    // Fanfarrea corta de onda rica en armónicos; no necesita un archivo de audio.
+    [392, 523, 659, 784].forEach((f, i) =>
+      setTimeout(() => this.tone(f, 0.2, 'sawtooth', 0.11, f * 1.025), i * 95));
+  }
   flip() { this.tone(520, 0.07, 'sine', 0.07, 760); }
   buzz() { this.tone(1100, 0.14, 'square', 0.18); }
   chosen() {

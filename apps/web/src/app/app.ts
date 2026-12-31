@@ -12,6 +12,7 @@ const TAUNTS: Record<string, string> = {
   potato: 'Esa papa quema. Qué pena.',
   redgreen: 'Muévete en rojo. Atrévete.',
   memory: 'Uno de ustedes miente con su carta.',
+  clash3: 'Cinco cartas. Tres rondas. ¿Quién se cree invencible?',
   scoreboard: 'El marcador no miente… bueno, casi nunca.',
 };
 
@@ -173,6 +174,7 @@ export class App implements OnDestroy {
       case 'redgreen': return g?.done ? 'love' : g?.signal === 'red' ? 'serious' : 'talking';
       case 'memory':   return g?.done ? 'love' : g?.stage === 'resolve' ? 'shock' : 'shy';
       case 'basta':    return g?.done ? 'love' : 'talking';
+      case 'clash3':   return g?.stage === 'defense' ? 'shock' : g?.done ? 'love' : 'talking';
       case 'scoreboard': return 'love';
       default: return 'idle';
     }
@@ -241,6 +243,15 @@ export class App implements OnDestroy {
       this.ws.on('memory:reveal_pair', (d: any) =>
         this.flash(d.result === 'match' ? 'love' : d.result === 'trap' ? 'shock' : 'shy', 2000)),
       this.ws.on('memory:finish', () => this.flash('love', 1500)),
+      this.ws.on('clash3:reveal', () => this.flash('shock', 850)),
+      this.ws.on('clash3:reaction', (d: any) =>
+        this.flash(d.reaction === '👏' || d.reaction === '🔥' ? 'laugh' : 'shock', 900)),
+      this.ws.on('clash3:defense', () => this.flash('shock', 1500)),
+      this.ws.on('clash3:result', (d: any) =>
+        this.flash(d.winners?.includes(this.ws.playerId()) ? 'love'
+          : d.losers?.includes(this.ws.playerId()) ? 'shock' : 'laugh', 1900)),
+      this.ws.on('player:disconnected', () => this.flash('shock', 900)),
+      this.ws.on('player:reconnected', () => this.flash('love', 900)),
     ];
   }
 

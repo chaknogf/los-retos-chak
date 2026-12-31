@@ -1,0 +1,152 @@
+[
+  {
+    "id": "baile-robot-descompuesto",
+    "category": "baile_absurdo",
+    "title": "Robot con sueño",
+    "instructions": "Baila como un robot que intenta no quedarse dormido. Mantén los movimientos pequeños y en tu espacio.",
+    "durationSec": 20,
+    "intensity": "suave",
+    "usesCamera": true,
+    "poseTarget": "movement"
+  },
+  {
+    "id": "baile-pinguino",
+    "category": "baile_absurdo",
+    "title": "Pinguino en la disco",
+    "instructions": "Haz tu mejor baile de pingüino sin desplazarte ni chocar con nada.",
+    "durationSec": 15,
+    "intensity": "suave",
+    "usesCamera": true,
+    "poseTarget": "movement"
+  },
+  {
+    "id": "baile-camara-lenta",
+    "category": "baile_absurdo",
+    "title": "Estrella en cámara lenta",
+    "instructions": "Baila como si protagonizaras una película épica en cámara lenta.",
+    "durationSec": 20,
+    "intensity": "suave",
+    "usesCamera": true,
+    "poseTarget": "movement"
+  },
+  {
+    "id": "animal-jirafa",
+    "category": "imitar_animal",
+    "title": "Jirafa curiosa",
+    "instructions": "Imita cómo una jirafa miraría algo muy interesante. No necesitas agacharte ni saltar.",
+    "durationSec": 15,
+    "intensity": "suave",
+    "usesCamera": true,
+    "poseTarget": "gesture"
+  },
+  {
+    "id": "animal-gato-rey",
+    "category": "imitar_animal",
+    "title": "Gato que manda",
+    "instructions": "Representa a un gato que acaba de conquistar el sofá, usando solo gestos y expresión.",
+    "durationSec": 20,
+    "intensity": "suave",
+    "usesCamera": true,
+    "poseTarget": "gesture"
+  },
+  {
+    "id": "animal-flamenco",
+    "category": "imitar_animal",
+    "title": "Flamenco elegante",
+    "instructions": "Haz una pose de flamenco elegante con los pies firmes en el suelo; puedes usar los brazos como alas.",
+    "durationSec": 15,
+    "intensity": "suave",
+    "usesCamera": true,
+    "poseTarget": "balance"
+  },
+  {
+    "id": "social-noticiero",
+    "category": "penitencia_social",
+    "title": "Noticiero de lo cotidiano",
+    "instructions": "Narra durante unos segundos una acción normal de la habitación como si fuera noticia urgente. No menciones datos personales.",
+    "durationSec": 20,
+    "intensity": "suave",
+    "usesCamera": false,
+    "poseTarget": "none"
+  },
+  {
+    "id": "social-premios",
+    "category": "penitencia_social",
+    "title": "Premios inventados",
+    "instructions": "Entrega un premio imaginario a alguien que quiera participar, por una habilidad simpática y no personal.",
+    "durationSec": 20,
+    "intensity": "suave",
+    "usesCamera": false,
+    "poseTarget": "none"
+  },
+  {
+    "id": "social-comercial",
+    "category": "penitencia_social",
+    "title": "Comercial de un objeto",
+    "instructions": "Haz un anuncio de 15 segundos para un objeto cercano que no sea frágil. No tienes que tocarlo.",
+    "durationSec": 15,
+    "intensity": "suave",
+    "usesCamera": false,
+    "poseTarget": "none"
+  },
+  {
+    "id": "relevo-oleada",
+    "category": "relevo_grupal",
+    "title": "Ola de celebración",
+    "instructions": "Por turnos, cada persona hace un gesto de celebración y la siguiente lo copia. Participar es opcional.",
+    "durationSec": 25,
+    "intensity": "grupo",
+    "usesCamera": true,
+    "poseTarget": "movement"
+  },
+  {
+    "id": "relevo-estatua",
+    "category": "relevo_grupal",
+    "title": "Estatuas con emoción",
+    "instructions": "Por turnos, hagan una pose de estatua con una emoción elegida por cada participante. Sin contacto físico.",
+    "durationSec": 25,
+    "intensity": "grupo",
+    "usesCamera": true,
+    "poseTarget": "gesture"
+  },
+  {
+    "id": "relevo-director",
+    "category": "relevo_grupal",
+    "title": "Director de orquesta",
+    "instructions": "Una persona dirige movimientos suaves con las manos y el grupo los sigue; cambien de director una vez.",
+    "durationSec": 25,
+    "intensity": "grupo",
+    "usesCamera": true,
+    "poseTarget": "movement"
+  },
+  {
+    "id": "pandora-baile",
+    "category": "pandora_fiesta",
+    "title": "Pandora: baile congelado",
+    "instructions": "Baila durante unos segundos y congélate en una pose graciosa cuando el grupo diga «¡foto!».",
+    "durationSec": 20,
+    "intensity": "suave",
+    "usesCamera": true,
+    "poseTarget": "movement"
+  },
+  {
+    "id": "pandora-doblaje",
+    "category": "pandora_fiesta",
+    "title": "Pandora: doblaje mudo",
+    "instructions": "Haz una escena muda de película y deja que el grupo invente un doblaje amable. Cualquiera puede pasar.",
+    "durationSec": 20,
+    "intensity": "grupo",
+    "usesCamera": true,
+    "poseTarget": "gesture"
+  },
+  {
+    "id": "pandora-aplausometro",
+    "category": "pandora_fiesta",
+    "title": "Pandora: aplausómetro",
+    "instructions": "Haz una pose final de artista; el grupo responde con aplausos o una reacción emoji, sin puntuar a la persona.",
+    "durationSec": 15,
+    "intensity": "suave",
+    "usesCamera": true,
+    "poseTarget": "gesture"
+  }
+]

@@ -1,4 +1,4 @@
-export type Mode = 'lobby' | 'roulette' | 'riddle' | 'potato' | 'redgreen' | 'memory' | 'basta' | 'scoreboard';
+export type Mode = 'lobby' | 'roulette' | 'riddle' | 'potato' | 'redgreen' | 'memory' | 'basta' | 'clash3' | 'scoreboard';
 export type GameMode = Exclude<Mode, 'lobby' | 'scoreboard'>;
 export type Level = 'suave' | 'picante' | 'grupo';
 export type Sensitivity = 'baja' | 'media' | 'alta';
@@ -17,7 +17,10 @@ export interface Player {
   isEliminatedInRound: boolean;
   streak: number;
   shieldCount: number;
+  hearts: number;
 }
+
+export type Clash3Card = 'mono' | 'pirata' | 'robot' | 'ninja' | 'zombi';
 
 export interface Champion {
   playerId: string;

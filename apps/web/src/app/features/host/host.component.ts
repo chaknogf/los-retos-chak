@@ -14,20 +14,21 @@ const MODES: { id: GameMode; label: string }[] = [
   { id: 'redgreen', label: '🗿 Rojo/Verde' },
   { id: 'memory', label: '🃏 Memoria' },
   { id: 'basta', label: '✍️ Basta' },
+  { id: 'clash3', label: '⚔️ Chak-Clash 3' },
 ];
 
 const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string; voice: string }> = {
   roulette: {
     how: 'La ruleta elige al participante y el reto. El anfitrión confirma si se cumplió.',
     reward: 'La penitencia aparece en la mitad de los giros. Penitencias y chistes cumplidos dan 1 punto; los premios y Pandora aplican su efecto automáticamente al resolver.',
-    loss: 'Fallar u omitir una penitencia o un chiste resta 1 punto. En Trivia, si falla todos quedan en cero; si acierta, todos ganan 1 punto.',
-    voice: 'La ruleta tiene más penitencias: aparecen en la mitad de los giros. El anfitrión confirma el resultado y los puntos se asignan automáticamente. Fallar u omitir una penitencia o un chiste resta un punto. En Trivia, el elegido decide: si acierta, todos ganan un punto; si falla, todos pierden sus puntos.',
+    loss: 'Fallar u omitir una penitencia o un chiste resta 1 punto.',
+    voice: 'La ruleta tiene cuatro categorías: Penitencia, Premio, Chiste y Caja de Pandora. El anfitrión confirma el resultado. Fallar u omitir una penitencia o un chiste resta un punto; los premios y Pandora aplican su efecto.',
   },
   riddle: {
-    how: 'Resuelve la pregunta. En modo buzzer, pulsa primero y responde en voz alta; en los otros modos, contesta en pantalla.',
-    reward: 'Las respuestas correctas dan 1 punto, salvo la puntuación de premios. En buzzer, el anfitrión juzga.',
+    how: 'Resuelve la adivinanza. En modo buzzer, pulsa «¡YO!» y dicta o escribe la respuesta; el juego la valida.',
+    reward: 'Las respuestas correctas dan 1 punto, salvo la puntuación de premios. En buzzer, el servidor valida la respuesta del primero.',
     loss: 'Un buzzer incorrecto puede restar 1 punto según la configuración; si se acaba el tiempo, no hay premio.',
-    voice: 'Resuelve la adivinanza. En modo buzzer, pulsa primero y contesta en voz alta para que el anfitrión juzgue. En los otros modos, responde en pantalla. Las respuestas correctas suman un punto; un buzzer incorrecto puede restar uno.',
+    voice: 'Resuelve la adivinanza. En modo buzzer, pulsa «¡YO!» y dicta o escribe tu respuesta para que el servidor la valide. En los otros modos, responde en pantalla. Las respuestas correctas suman un punto; un buzzer incorrecto puede restar uno.',
   },
   potato: {
     how: 'Pasa el teléfono rápido; puedes usar el botón o los gestos habilitados. La papa acelera con cada pase.',
@@ -52,6 +53,12 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     reward: '10 puntos por respuesta válida única y 5 si alguien más escribió la misma respuesta. Los puntos se asignan automáticamente.',
     loss: 'Las respuestas vacías o que no empiezan con la letra valen 0. La ronda también termina al acabarse el tiempo.',
     voice: 'Jugaremos Basta. Escribe nombre, animal, país o ciudad, comida y objeto con la letra al azar. Cada respuesta válida y única da diez puntos; las repetidas dan cinco. Las respuestas incorrectas o vacías no suman. Cuando alguien termine puede cantar basta y cerramos la ronda.',
+  },
+  clash3: {
+    how: 'Elige una de las cinco cartas. En el ciclo Mono → Pirata → Robot → Ninja → Zombi → Mono, cada carta vence a las dos siguientes. Son hasta tres rondas; gana quien llegue primero a dos victorias.',
+    reward: 'Ganar una ronda suma un punto y recupera un corazón. Puedes activar Doble o nada antes de elegir: ganas o pierdes dos puntos.',
+    loss: 'Perder una ronda resta un punto y un corazón. Una carta vetada no se puede jugar. Los sabotajes dejan tres segundos para defenderte.',
+    voice: 'Chak Clash 3. Elige Mono, Pirata, Robot, Ninja o Zombi. Cada carta vence a las dos siguientes en el ciclo. Se juegan hasta tres rondas y gana quien consiga dos victorias. Puedes doblar la apuesta; si pierdes también pierdes dos puntos. Ojo con los sabotajes: tienes tres segundos para defenderte.',
   },
 };
 
@@ -196,6 +203,7 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
             <div class="row" [class.out]="!p.isConnected || p.isEliminatedInRound">
               <span class="emoji">{{ p.emoji }}</span>
               <span class="who">{{ p.name }} @if (p.shieldCount) { 🛡 }</span>
+              <span class="hearts" role="img" [attr.aria-label]="'Vida: ' + p.hearts + ' de 3'">{{ heartDisplay(p.hearts) }}</span>
               <strong>{{ p.score }} pts</strong>
               <div class="delta">
                 <button [attr.aria-label]="'Restar un punto a ' + p.name" (click)="score(p.id, -1)">−</button>
@@ -253,9 +261,10 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     .score{position:sticky;top:14px;max-height:calc(100dvh - 28px);overflow:auto;text-align:left}
     .score h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;margin:0 0 12px}
     .score h3 span{color:var(--muted);font-size:.78rem;font-weight:600}
-    .row{display:grid;grid-template-columns:32px minmax(0,1fr) auto 84px;align-items:center;gap:8px;
+    .row{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto 84px;align-items:center;gap:8px;
       margin:0 -4px;padding:7px 4px;border-bottom:1px solid #ffffff18}
     .row.out{opacity:.48} .emoji{font-size:1.35rem;text-align:center} .who{min-width:0;overflow-wrap:anywhere;font-weight:800}
+    .hearts{color:#ff4d92;letter-spacing:.04em;white-space:nowrap}
     .row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
     .delta{display:flex;justify-content:flex-end;gap:4px}
     .delta button{width:48px;min-height:48px;padding:4px;border-radius:12px;font-size:1rem}
@@ -415,6 +424,7 @@ export class HostComponent implements OnDestroy {
   }
   sorted(players: any[]) { return [...players].sort((a, b) => b.score - a.score); }
   score(playerId: string, delta: number) { this.ws.send('host:override_score', { playerId, delta }); }
+  heartDisplay(count: number) { return '♥'.repeat(count) + '♡'.repeat(3 - count); }
   copy() {
     const code = this.ws.state()?.code;
     if (code) void navigator.clipboard?.writeText(`${location.origin}/play/${code}`);

@@ -14,7 +14,13 @@ import { GameViewComponent } from '../games/game-view.component';
         <div class="avatar" [style.background]="p.avatarColor">{{ p.emoji }}</div>
         <div>
           <strong>{{ p.name }}</strong>
-          <div class="mini">{{ p.score }} pts @if (p.streak > 1) { · 🔥 {{ p.streak }} } @if (p.shieldCount) { · 🛡 ×{{ p.shieldCount }} }</div>
+          <div class="mini">
+            {{ p.score }} pts
+            <span class="hearts" role="img" [attr.aria-label]="'Vida: ' + p.hearts + ' de 3'">
+              @for (heart of [1, 2, 3]; track heart) { <span [class.empty]="heart > p.hearts">♥</span> }
+            </span>
+            @if (p.streak > 1) { · 🔥 {{ p.streak }} } @if (p.shieldCount) { · 🛡 ×{{ p.shieldCount }} }
+          </div>
         </div>
         @if (p.isEliminatedInRound) { <span class="badge">FUERA DE RONDA</span> }
       </div>
@@ -25,7 +31,11 @@ import { GameViewComponent } from '../games/game-view.component';
         <h3>Marcador</h3>
         @for (x of sorted(); track x.id) {
           <div class="row" [class.out]="!x.isConnected || x.isEliminatedInRound">
-            <span>{{ x.emoji }}</span><span class="who">{{ x.name }}</span><strong>{{ x.score }}</strong>
+            <span>{{ x.emoji }}</span><span class="who">{{ x.name }}</span>
+            <span class="hearts" role="img" [attr.aria-label]="'Vida: ' + x.hearts + ' de 3'">
+              @for (heart of [1, 2, 3]; track heart) { <span [class.empty]="heart > x.hearts">♥</span> }
+            </span>
+            <strong>{{ x.score }}</strong>
           </div>
         }
       </div>
@@ -42,6 +52,8 @@ import { GameViewComponent } from '../games/game-view.component';
     .avatar{width:54px;height:54px;flex:none;border:1px solid #ffffff30;border-radius:17px;display:grid;place-items:center;
       font-size:2rem;color:#1b0b2e;box-shadow:inset 0 1px #fff8}
     .mini{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+    .hearts{display:inline-flex;gap:2px;margin-inline:6px;color:#ff4d92;font-size:.9em;letter-spacing:.04em}
+    .hearts .empty{color:#ffffff35}
     .badge{margin-left:auto;padding:6px 9px;border:1px solid #ff4d9255;border-radius:999px;
       background:#ff4d9216;font-size:.68rem;font-weight:900;color:#ff9ebe}
     .me-bar.out{opacity:.55}

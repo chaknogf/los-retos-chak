@@ -33,16 +33,23 @@ export function checkChampion(r: Room, p: Player) {
   }
 }
 
+export function changeScore(r: Room, p: Player, delta: number) {
+  if (!delta) return;
+  p.score += delta;
+  p.hearts = Math.max(0, Math.min(3, p.hearts + delta));
+  if (delta > 0) checkChampion(r, p);
+}
+
 /** Única vía para sumar puntos. Respeta el modo de puntuación y el multiplicador de Pandora. */
 export function award(r: Room, p: Player, n = 1, kind: 'standard' | 'prize' = 'standard') {
   if (r.config.scoring === 'prizes' && kind === 'standard') { p.streak++; return; }
-  p.score += n * r.multiplier;
+  const points = n * r.multiplier;
+  changeScore(r, p, points);
   p.streak++;
-  checkChampion(r, p);
 }
 
 export function penalize(r: Room, p: Player, n = 1) {
-  p.score -= n;
+  changeScore(r, p, -n);
   p.streak = 0;
 }
 
@@ -80,7 +87,7 @@ export function end(r: Room, event: string, data: Record<string, unknown>) {
 }
 
 export function start(r: Room, mode: GameMode) {
-  const need = mode === 'memory' ? 3 : (mode === 'potato' || mode === 'redgreen') ? 2 : 1;
+  const need = mode === 'memory' ? 3 : (mode === 'potato' || mode === 'redgreen' || mode === 'clash3') ? 2 : 1;
   if (connected(r).length < need) throw new Error(`Se necesitan al menos ${need} jugadores conectados`);
   clearTimer(r);
   r.players.forEach(p => { p.isEliminatedInRound = false });

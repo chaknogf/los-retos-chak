@@ -117,6 +117,7 @@ io.on('connection', (s: Socket) => {
     if (!r) return;
     if (r.hostSessionId === s.id) {
       r.hostSessionId = ''; // el anfitrión puede reconectar con su token
+      r.hostReconnectExpiresAt = Date.now() + M.RECONNECT_WINDOW_MS;
       s.leave(r.code);
       M.sync(r);
       return;
@@ -124,12 +125,15 @@ io.on('connection', (s: Socket) => {
     const p = r.players.find(x => x.id === s.data.pid);
     if (!p || p.sid !== s.id) return;
     p.isConnected = false;
+    p.reconnectExpiresAt = Date.now() + M.RECONNECT_WINDOW_MS;
     G.potatoLeft(r, p);
     G.memoryLeft(r, p);
+    G.leaveClash3(r, p);
     if (remove) {
       r.players = r.players.filter(x => x !== p);
       s.leave(r.code);
     }
+    if (!remove) io.to(r.code).emit('player:disconnected', { playerId: p.id });
     M.sync(r);
   };
 
@@ -156,19 +160,31 @@ io.on('connection', (s: Socket) => {
     const r = M.rooms.get(String(d.code ?? '').trim().toUpperCase());
     if (!r) throw new Error('Sala expirada');
     if (d.token === r.hostToken) {
+      if (r.hostSessionId && r.hostSessionId !== s.id) throw new Error('La sesión del anfitrión ya está conectada');
+      if (!M.reconnectWindowOpen(r.hostReconnectExpiresAt)) {
+        throw new Error('La ventana de reconexión de 60 segundos expiró');
+      }
       r.hostSessionId = s.id;
+      r.hostReconnectExpiresAt = undefined;
       enter(r);
       ack({ host: true, code: r.code });
-      G.sendTriviaKey(r);
       G.sendAnswerToHost(r);
       return M.sync(r);
     }
     const p = r.players.find(x => x.sessionToken === d.token);
     if (!p) throw new Error('Sesión inválida');
+    if (p.isConnected && p.sid !== s.id) throw new Error('La sesión de jugador ya está conectada');
+    if (!M.reconnectWindowOpen(p.reconnectExpiresAt)) {
+      r.players = r.players.filter(x => x !== p);
+      M.sync(r);
+      throw new Error('La ventana de reconexión de 60 segundos expiró');
+    }
     p.sid = s.id;
     p.isConnected = true;
+    p.reconnectExpiresAt = undefined;
     enter(r, p.id);
     ack({ host: false, playerId: p.id, code: r.code });
+    io.to(r.code).emit('player:reconnected', { playerId: p.id });
     G.deal(r, p, true);
     M.sync(r);
   });
@@ -191,7 +207,7 @@ io.on('connection', (s: Socket) => {
       autoRotate: v => typeof v === 'boolean',
       cycleIndex: v => Number.isInteger(v) && v >= 0,
       cycle: v => Array.isArray(v) && v.length > 0 && v.length <= 20 &&
-        v.every(m => ['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta'].includes(m)),
+        v.every(m => ['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta', 'clash3'].includes(m)),
     };
     for (const k in ok) if (k in d && ok[k](d[k])) c[k] = d[k];
     M.sync(r);
@@ -205,7 +221,7 @@ io.on('connection', (s: Socket) => {
   };
 
   const prepareMode = (r: Room, mode: GameMode) => {
-    if (!['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta'].includes(mode)) {
+    if (!['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta', 'clash3'].includes(mode)) {
       throw new Error('Minijuego no válido');
     }
     const cycleIndex = r.config.cycle.indexOf(mode);
@@ -240,8 +256,7 @@ io.on('connection', (s: Socket) => {
   host('host:override_score', (r, d) => {
     const p = r.players.find(x => x.id === d.playerId);
     if (p && Number.isInteger(d.delta) && Math.abs(d.delta) <= 100) {
-      p.score += d.delta;
-      G.checkChampion(r, p);
+      G.changeScore(r, p, d.delta);
       M.sync(r);
     }
   });
@@ -271,23 +286,31 @@ io.on('connection', (s: Socket) => {
     if (r.phase !== 'roulette') G.startMode(r, 'roulette');
     G.spin(r);
   });
-  host('roulette:trivia_key', r => G.sendTriviaKey(r));
-  player('roulette:trivia_choice', (r, p, d) => {
-    if (r.phase !== 'roulette') return;
-    if (d.choice !== 'accept' && d.choice !== 'decline') return;
-    G.chooseTrivia(r, p, d.choice === 'decline' ? 'decline' : 'accept');
-  });
   player('roulette:joke', (r, p, d) => {
     if (r.phase !== 'roulette') return;
     const src: JokeSource = d.source === 'sugerir' ? 'sugerir' : 'propio';
     G.joke(r, p, src);
     M.sync(r);
   });
+  player('roulette:challenge_response', (r, p, d) => {
+    if (r.phase !== 'roulette') return;
+    G.challengeResponse(r, p, d.accept === true);
+  });
   host('roulette:resolve', (r, d) => {
     if (r.phase !== 'roulette') return;
+    if (['penitencia', 'chiste'].includes(r.game?.segment) && !r.game?.accepted) return;
     const outcome: ResolveOutcome = ['completado', 'fallido', 'omitido'].includes(d.outcome) ? d.outcome : 'omitido';
     G.rouletteResolve(r, outcome);
   });
+
+  /* ---------- Chak-Clash 3 ---------- */
+  player('duo:invite', (r, p, d) => G.inviteDuo(r, p, d.targetPlayerId));
+  player('duo:respond', (r, p, d) => G.respondDuo(r, p, String(d.fromPlayerId ?? ''), d.accept === true));
+  player('clash3:choose', (r, p, d) => G.chooseClash3(r, p, d.card, d.doubleDown === true));
+  player('clash3:veto', (r, p, d) => G.vetoClash3(r, p, d.card));
+  player('clash3:react', (r, p, d) => G.reactClash3(r, p, String(d.reaction ?? '')));
+  player('clash3:sabotage', (r, p, d) => G.sabotageClash3(r, p, String(d.targetPlayerId ?? '')));
+  player('clash3:defend', (r, p) => G.defendClash3(r, p));
 
   /* ---------- Basta ---------- */
   player('basta:submit', (r, p, d) => {

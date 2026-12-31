@@ -81,9 +81,21 @@ export function judge(r: Room, ok: boolean) {
 
 export function answer(r: Room, p: Player, value: string) {
   const g = r.game, s = r.secret;
-  if (!g || g.done || p.isEliminatedInRound || p.id in s.answers) return;
+  if (!g || !s || g.done || p.isEliminatedInRound) return;
   const v = String(value ?? '').trim();
   if (!v) return;
+
+  if (g.mode === 'buzzer') {
+    if (g.buzzedId !== p.id) return;
+    if (normalize(v) === normalize(s.answer)) {
+      award(r, p);
+      return reveal(r, [p.id]);
+    }
+    judge(r, false);
+    return;
+  }
+
+  if (p.id in s.answers) return;
   if (g.mode === 'mc' && !g.options.includes(v)) return;
   if (g.mode !== 'mc' && g.mode !== 'text') return;
   s.answers[p.id] = v;
