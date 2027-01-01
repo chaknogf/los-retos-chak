@@ -20,7 +20,7 @@ Juego grupal presencial en tiempo real. Idioma de la interfaz: español. Gestor:
 
 ## Despliegue
 - Fly vía GitHub Actions (`.github/workflows/fly.yml`, secreto `FLY_API_TOKEN`): `ORIGINS` en `apps/server/fly.toml` ya admite `https://*.vercel.app` (producción y previews); push a `main` despliega.
-- Vercel (plan Hobby/gratis): proyecto `web` → https://web-rosy-zeta-88.vercel.app, Root Directory `apps/web`, Node 22.x, sin Deployment Protection ni variables obligatorias (`env.mjs` apunta a Fly al detectar `VERCEL`), todo en `vercel.json` con pnpm. Redeploy CLI desde la raíz: `pnpm dlx vercel@latest deploy --prod --yes --project web`.
+- Vercel (plan Hobby/gratis): proyecto `web` → https://web-rosy-zeta-88.vercel.app, Root Directory vacío (raíz del repositorio), Node 22.x, sin Deployment Protection ni variables obligatorias (`env.mjs` apunta a Fly al detectar `VERCEL`); `vercel.json` instala y compila `apps/web` con pnpm. Redeploy CLI desde la raíz: `pnpm dlx vercel@latest deploy --prod --yes --project web`.
 
 ## Estado
 Implementado: `clash3` con invitaciones/auto-match, FFA, veto, doble apuesta, revelación escalonada, sabotaje y defensa; Ruleta sin Trivia; Pandora divide con `Math.floor(score / 2)`; sesiones reconectables por 60 s; vida de tres corazones. Verificar con `pnpm typecheck`, `pnpm test` y `pnpm build`.

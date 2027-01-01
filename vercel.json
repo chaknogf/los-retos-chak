@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "angular",
+  "installCommand": "pnpm --dir apps/web install --frozen-lockfile",
+  "buildCommand": "pnpm --dir apps/web build",
+  "outputDirectory": "apps/web/dist/browser",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

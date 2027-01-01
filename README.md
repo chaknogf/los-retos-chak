@@ -95,13 +95,14 @@ Todo está ajustado al plan **Hobby** (gratis): sitio estático Angular, sin Ver
 **Despliegue ya configurado**: <https://web-rosy-zeta-88.vercel.app> (proyecto `web` en la cuenta personal `chak's projects`, plan Hobby, rama de producción `main`, integración con GitHub conectada: cada push a `main` despliega automáticamente).
 
 Ajustes del proyecto en Vercel:
-- **Root Directory**: `apps/web` (y *Include source files outside of the Root Directory* desactivado).
-- **Node.js**: `22.x`; Build Command `pnpm build`, Install Command `pnpm install --frozen-lockfile`, Output Directory `dist/browser` (todo en `apps/web/vercel.json`, solo **pnpm**).
+- **Root Directory**: vacío (raíz del repositorio).
+- **Node.js**: `22.x`; `vercel.json` instala y compila `apps/web` con **pnpm** y publica `apps/web/dist/browser`.
+- La raíz del repositorio tiene su `vercel.json` para despliegues con Root Directory vacío; `apps/web/vercel.json` conserva la configuración equivalente si se despliega esa carpeta directamente.
 - **Deployment Protection**: desactivada (`Vercel Authentication: off`) para que cualquier jugador pueda abrir el QR sin iniciar sesión en Vercel.
 - **Sin variables de entorno obligatorias**: `apps/web/env.mjs` detecta `VERCEL` en el build y escribe `https://los-retos-chak.fly.dev` en `src/env.ts`. Solo configura `NG_APP_WS_URL` si cambias el backend.
 - Build en máquina `basic` (2 vCPU / 8 GB, ~16 s incluyendo cola) y ~102 kB transferidos, dentro de los límites de Hobby.
 
-Para volver a desplegar manualmente desde la raíz del repo (mantiene `rootDirectory = apps/web`):
+Para volver a desplegar manualmente desde la raíz del repo:
 
 ```bash
 pnpm dlx vercel@latest deploy --prod --yes --project web
