@@ -96,7 +96,7 @@ Todo está ajustado al plan **Hobby** (gratis): sitio estático Angular, sin Ver
 
 Ajustes del proyecto en Vercel:
 - **Root Directory**: vacío (raíz del repositorio).
-- **Node.js**: `22.x`; `vercel.json` instala y compila `apps/web` con **pnpm** y publica `apps/web/dist/browser`.
+- **Node.js**: `22.x`; `vercel.json` fija **pnpm 12.16.1**, instala y compila `apps/web`, y publica `apps/web/dist/browser`.
 - La raíz del repositorio tiene su `vercel.json` para despliegues con Root Directory vacío; `apps/web/vercel.json` conserva la configuración equivalente si se despliega esa carpeta directamente.
 - **Deployment Protection**: desactivada (`Vercel Authentication: off`) para que cualquier jugador pueda abrir el QR sin iniciar sesión en Vercel.
 - **Sin variables de entorno obligatorias**: `apps/web/env.mjs` detecta `VERCEL` en el build y escribe `https://los-retos-chak.fly.dev` en `src/env.ts`. Solo configura `NG_APP_WS_URL` si cambias el backend.
