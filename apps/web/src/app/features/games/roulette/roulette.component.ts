@@ -1,4 +1,4 @@
-import { Component, OnDestroy, effect, inject } from '@angular/core';
+import { Component, OnDestroy, effect, inject, signal } from '@angular/core';
 import { WsService } from '../../../core/ws.service';
 import { FeedbackService } from '../../../core/feedback.service';
 import { AudioService } from '../../../core/audio.service';
@@ -50,6 +50,13 @@ const LABELS: Record<string, string> = {
           }
           @if (game.card) {
             <p class="reto">{{ game.card.text }}</p>
+            @if (animalHintFor(game); as animal) {
+              <p class="animal-hint" role="status">
+                @if (isHost()) { 🐾 Animal sugerido (visible solo para ti y la persona elegida): }
+                @else { 🐾 El animal que debes imitar: }
+                <strong>{{ animal }}</strong>
+              </p>
+            }
           } @else if (game.segment === 'chiste' && game.accepted) {
             <p>Elige cómo participar</p>
           }
@@ -129,6 +136,8 @@ const LABELS: Record<string, string> = {
     .hidden-challenge{margin:8px 0;padding:10px;border:1px dashed #ffffff55;border-radius:12px;
       color:#e4d8f4;font-weight:800}
     .passed-note{margin:0;color:var(--muted);font-size:.9rem}
+    .animal-hint{margin:10px 0 0;padding:10px 12px;border:1px solid #ffc83d88;border-radius:12px;
+      background:#ffc83d18;color:#ffe9a8;font-weight:800}
     @container game-stage (inline-size >= 520px){.wheel-wrap{width:min(30vw,340px)}.reto{font-size:1.45rem}}
   `],
 })
@@ -138,8 +147,16 @@ export class RouletteComponent implements OnDestroy {
   private audio = inject(AudioService);
   private lastAngle = 0;
   private chosenTimer?: ReturnType<typeof setTimeout>;
+  private animalHint = signal<{ seed: number; animal: string } | null>(null);
+  private unlistenAnimalHint: () => void;
 
   constructor() {
+    this.unlistenAnimalHint = this.ws.on('roulette:animal_hint', (data: any) => {
+      if (
+        (this.isHost() || data.playerId === this.ws.playerId())
+        && typeof data.animal === 'string'
+      ) this.animalHint.set({ seed: data.seed, animal: data.animal });
+    });
     effect(() => {
       const s = this.ws.state();
       const angle = s?.phase === 'roulette' ? s.activeMinigameState?.angle : undefined;
@@ -171,10 +188,15 @@ export class RouletteComponent implements OnDestroy {
   }
   ngOnDestroy() {
     if (this.chosenTimer) clearTimeout(this.chosenTimer);
+    this.unlistenAnimalHint();
   }
   g() { return this.ws.state()?.activeMinigameState; }
   isHost() { return this.ws.isHost(); }
   isChallenge(game: any) { return game?.segment === 'penitencia' || game?.segment === 'chiste'; }
   label(k: string) { return LABELS[k] ?? k; }
+  animalHintFor(game: any) {
+    const hint = this.animalHint();
+    return hint && hint.seed === game?.seed ? hint.animal : '';
+  }
   resolve(outcome: string) { this.ws.send('roulette:resolve', { outcome }); }
 }

@@ -6,5 +6,5 @@
   { "id": "pr05", "text": "Premio grupal: todos suman +1", "points": 0, "effect": "group" },
   { "id": "pr06", "text": "Elige la próxima canción o el próximo reto", "points": 0, "effect": "choose" },
   { "id": "pr07", "text": "Pasa automáticamente el siguiente turno de Memoria", "points": 0, "effect": "skip" },
-  { "id": "pr08", "text": "+3 puntos pero el anfitrión decide si los conservas", "points": 3, "effect": "hostPrize" }
+  { "id": "pr08", "text": "+3 puntos automáticamente", "points": 3, "effect": "points" }
 ]

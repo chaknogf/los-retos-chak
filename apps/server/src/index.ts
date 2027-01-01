@@ -169,6 +169,7 @@ io.on('connection', (s: Socket) => {
       enter(r);
       ack({ host: true, code: r.code });
       G.sendAnswerToHost(r);
+      G.sendRouletteAnimalHint(r);
       return M.sync(r);
     }
     const p = r.players.find(x => x.sessionToken === d.token);
@@ -187,6 +188,7 @@ io.on('connection', (s: Socket) => {
     io.to(r.code).emit('player:reconnected', { playerId: p.id });
     G.deal(r, p, true);
     M.sync(r);
+    G.sendRouletteAnimalHint(r);
   });
 
   on('room:leave', () => leave(true));

@@ -12,7 +12,7 @@ export type JokeSource = 'propio' | 'sugerir';
 export type ResolveOutcome = 'completado' | 'fallido' | 'omitido';
 export type PairResult = 'match' | 'trap' | 'miss';
 export type RouletteSegment = 'penitencia' | 'premio' | 'chiste' | 'pandora';
-export type RouletteChallengeCategory = 'baile_absurdo' | 'imitar_animal' | 'penitencia_social' | 'relevo_grupal' | 'pandora_fiesta';
+export type RouletteChallengeCategory = 'baile_absurdo' | 'imitar_animal' | 'penitencia_social';
 export type RouletteIntensity = 'suave' | 'picante' | 'grupo';
 export type RoulettePoseTarget = 'movement' | 'gesture' | 'balance' | 'none';
 export type RouletteCameraAngle = 'front' | 'left' | 'right' | 'rear' | 'unknown';
@@ -153,7 +153,13 @@ export interface PublicRoomState {
 }
 
 /* ---------- Contenido ---------- */
-export interface Penitencia { id: string; text: string; level: Level; requiresHostApproval: boolean }
+export interface Penitencia {
+  id: string;
+  text: string;
+  level: Level;
+  requiresHostApproval: boolean;
+  suggestsAnimal?: boolean;
+}
 export interface Premio { id: string; text: string; points: number; effect: string | null }
 export interface Chiste { id: string; text: string }
 export interface Adivinanza { id: string; prompt: string; answer: string; options: string[] }
@@ -228,6 +234,7 @@ export interface ServerToClientEvents {
   'player:reconnected': (data: { playerId: string }) => void;
 
   'roulette:result': (data: any) => void;
+  'roulette:animal_hint': (data: { seed: number; animal: string; playerId: string }) => void;
   'roulette:resolve': (data: any) => void;
   'duo:invited': (data: { playerId: string; name: string }) => void;
   'clash3:defense': (data: { attackerId: string; endsAt: number }) => void;

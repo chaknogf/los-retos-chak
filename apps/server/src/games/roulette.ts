@@ -5,7 +5,7 @@ import type {
 } from '../types';
 import { C } from '../data';
 import { io, sync } from '../rooms/roomManager';
-import { pick, fresh, live, connected, byId, award, changeScore, penalize, end } from './common';
+import { pick, shuffle, fresh, live, connected, byId, award, changeScore, penalize, end } from './common';
 
 // La penitencia ocupa la mitad de la ruleta; conserva una casilla para cada otro reto.
 export const ROULETTE_SEGMENTS: RouletteSegment[] = [
@@ -16,6 +16,7 @@ const DURATION_MS = 4000;
 const MIN_POSE_CONFIDENCE = 0.35;
 const REQUIRED_CAMERA_ANGLES = 3;
 const MAX_COVERAGE_BONUS = 10;
+const ANIMALS = ['elefante', 'pingüino', 'gato', 'jirafa', 'rana', 'león', 'mono', 'tortuga', 'flamenco', 'zorro'];
 
 export interface PoseFusionWindow {
   roundId: string;
@@ -140,14 +141,17 @@ export function spin(r: Room) {
     ...(r.secret ?? {}),
     roulettePendingCard: null,
     rouletteDeclinedIds: [],
+    rouletteAnimalHint: null,
   };
   if (segment === 'penitencia') {
     const pool = C.penitencias.filter(x => x.level === r.config.level);
     g.card = null;
     g.accepted = false;
+    const card = fresh(r, pool.length ? pool : C.penitencias);
     r.secret = {
       ...(r.secret ?? {}),
-      roulettePendingCard: fresh(r, pool.length ? pool : C.penitencias),
+      roulettePendingCard: card,
+      rouletteAnimalHint: card.suggestsAnimal ? pick(ANIMALS) : null,
     };
   } else if (segment === 'chiste') {
     g.card = null;
@@ -179,18 +183,31 @@ export function challengeResponse(r: Room, p: Player, accept: boolean) {
   if (accept) {
     g.accepted = true;
     if (g.segment === 'penitencia') {
-      g.card = r.secret?.roulettePendingCard ?? null;
+      const card = r.secret?.roulettePendingCard;
+      g.card = card ? { ...card } : null;
+      if (g.card?.id === 'pe13') {
+        const recipients = shuffle(live(r).filter(player => player.id !== p.id)).slice(0, 3);
+        g.card.text = recipients.length
+          ? `Haz un piropo amable y respetuoso a: ${recipients.map(player => player.name).join(', ')}.`
+          : 'Si hay otros jugadores, hazles un piropo amable y respetuoso; si estás solo, di tres cumplidos respetuosos sobre personajes conocidos.';
+      }
       r.secret = { ...(r.secret ?? {}), roulettePendingCard: null };
     }
     r.activeMinigameState = g;
     sync(r);
+    sendRouletteAnimalHint(r);
     return;
   }
 
   const declinedIds: string[] = [...(r.secret?.rouletteDeclinedIds ?? []), p.id];
   const candidates = live(r).filter(player => !declinedIds.includes(player.id));
   if (!candidates.length) {
-    r.secret = { ...(r.secret ?? {}), roulettePendingCard: null, rouletteDeclinedIds: declinedIds };
+    r.secret = {
+      ...(r.secret ?? {}),
+      roulettePendingCard: null,
+      rouletteAnimalHint: null,
+      rouletteDeclinedIds: declinedIds,
+    };
     end(r, 'roulette:resolve', {
       outcome: 'omitido',
       playerId: p.id,
@@ -208,6 +225,22 @@ export function challengeResponse(r: Room, p: Player, accept: boolean) {
   r.activeMinigameState = g;
   io.to(r.code).emit('roulette:result', { ...g });
   sync(r);
+}
+
+/** Envía la sugerencia solo al jugador elegido y al anfitrión; nunca a toda la sala. */
+export function sendRouletteAnimalHint(r: Room) {
+  const g = r.game;
+  const animal = r.secret?.rouletteAnimalHint;
+  const player = g && byId(r, g.playerId);
+  if (
+    r.phase !== 'roulette' || !g || g.done || !g.accepted
+    || g.segment !== 'penitencia' || !g.card?.suggestsAnimal
+    || typeof animal !== 'string' || !player
+  ) return;
+
+  const payload = { seed: g.seed, animal, playerId: player.id };
+  io.to(player.sid).emit('roulette:animal_hint', payload);
+  if (r.hostSessionId) io.to(r.hostSessionId).emit('roulette:animal_hint', payload);
 }
 
 export function joke(r: Room, p: Player, source: JokeSource) {
@@ -257,9 +290,6 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
       } else if (e === 'group') {
         connected(r).forEach(x => award(r, x, 1, 'prize'));
         summary = '¡Premio grupal! Todos +1';
-      } else if (e === 'hostPrize') {
-        award(r, p, card.points ?? 1, 'prize');
-        summary = `${p.name} gana ${card.points ?? 1} puntos (a confirmar por el anfitrión)`;
       } else if (e === 'skip') {
         r.secret = { ...(r.secret ?? {}), memorySkip: p.id };
         summary = `${p.name} se salta su próximo turno de Memoria`;
@@ -327,6 +357,7 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
     }
   }
 
+  if (r.secret) r.secret.rouletteAnimalHint = null;
   end(r, 'roulette:resolve', { outcome, playerId: p.id, summary });
   if (g.segment === 'pandora' && card?.effect === 'double') {
     // end() reinicia el multiplicador: Pandora lo activa para la siguiente ronda

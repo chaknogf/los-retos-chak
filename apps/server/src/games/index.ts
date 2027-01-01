@@ -1,6 +1,6 @@
 import type { Room, GameMode } from '../types';
 import { connected, pick, shuffle, start, setAutoNext } from './common';
-import { spin, joke, challengeResponse, resolve as rouletteResolve } from './roulette';
+import { spin, joke, challengeResponse, resolve as rouletteResolve, sendRouletteAnimalHint } from './roulette';
 import { riddleStart, buzz, judge, answer, sendAnswerToHost } from './riddle';
 import { potato, pass, explode as potatoExplode, left as potatoLeft } from './potato';
 import { redgreen, moved, sensorReady as redgreenSensorReady } from './redgreen';
@@ -10,7 +10,7 @@ import { startClash3 } from './clash3';
 import { cycleMode, setPaused, sync } from '../rooms/roomManager';
 
 export * from './common';
-export { spin, joke, challengeResponse, rouletteResolve };
+export { spin, joke, challengeResponse, rouletteResolve, sendRouletteAnimalHint };
 export { riddleStart, buzz, judge, answer, sendAnswerToHost };
 export { potato, pass, potatoExplode, potatoLeft };
 export { redgreen, moved, redgreenSensorReady };
