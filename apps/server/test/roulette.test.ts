@@ -187,7 +187,7 @@ test('el sistema selecciona tres destinatarios distintos para la penitencia de p
   assert.ok(names.every(name => name !== 'performer'));
 });
 
-test('el premio de +3 puntos se concede automáticamente al completarlo', () => {
+test('el segmento Premio elimina sus cartas y entrega +1 compartido', () => {
   const winner = player('winner', 0);
   setIo({ to: () => ({ emit: () => undefined }) } as any);
   const room = {
@@ -197,7 +197,7 @@ test('el premio de +3 puntos se concede automáticamente al completarlo', () => 
     activeMinigameState: null,
     game: {
       segment: 'premio', playerId: 'winner',
-      card: { id: 'pr08', text: '+3 puntos automáticamente', points: 3, effect: 'points' },
+      card: { id: 'group-point', text: 'Premio compartido: todos reciben +1 punto.' },
       done: false,
     },
     secret: null, used: new Set(), createdAt: 0, lastActivityAt: 0, hostSessionId: '',
@@ -206,8 +206,8 @@ test('el premio de +3 puntos se concede automáticamente al completarlo', () => 
 
   resolveRoulette(room, 'completado');
 
-  assert.equal(winner.score, 3);
-  assert.match(room.game.summary, /gana 3 puntos/);
+  assert.equal(winner.score, 1);
+  assert.match(room.game.summary, /gana 1 punto/);
 });
 
 test('Caja de Pandora divide todos los marcadores usando floor(score / 2)', () => {
@@ -222,7 +222,7 @@ test('Pandora actualiza corazones por cada punto neto perdido o ganado', () => {
   assert.deepEqual(players.map(p => p.hearts), [0, 0, 2]);
 });
 
-test('resolver la Caja de Pandora aplica halve al marcador autoritativo', () => {
+test('resolver Pandora aplica halve y luego el +1 compartido por éxito', () => {
   const players = [player('odd', 9), player('negative', -3)];
   setIo({ to: () => ({ emit: () => undefined }) } as any);
   const room = {
@@ -243,5 +243,5 @@ test('resolver la Caja de Pandora aplica halve al marcador autoritativo', () => 
 
   resolveRoulette(room, 'completado');
 
-  assert.deepEqual(players.map(p => p.score), [4, -2]);
+  assert.deepEqual(players.map(p => p.score), [5, -1]);
 });

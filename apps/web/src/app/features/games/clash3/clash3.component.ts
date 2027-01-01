@@ -9,6 +9,11 @@ const CARDS: { id: Clash3Card; label: string; emoji: string }[] = [
   { id: 'ninja', label: 'Ninja', emoji: '🥷' },
   { id: 'zombi', label: 'Zombi', emoji: '🧟' },
 ];
+const CARD_GUIDE = CARDS.map((card, index) => ({
+  ...card,
+  beats: [CARDS[(index + 1) % CARDS.length], CARDS[(index + 2) % CARDS.length]],
+  losesTo: [CARDS[(index + CARDS.length - 2) % CARDS.length], CARDS[(index + CARDS.length - 1) % CARDS.length]],
+}));
 
 @Component({
   selector: 'app-game-clash3',
@@ -18,8 +23,40 @@ const CARDS: { id: Clash3Card; label: string; emoji: string }[] = [
       <header class="heading">
         <p class="eyebrow">CHAK-CLASH 3 · {{ game.format === 'duo' ? 'PAREJAS' : 'TODOS CONTRA TODOS' }}</p>
         <h2>{{ game.done ? 'Fin del Clash' : 'Ronda ' + game.round + ' de 3' }}</h2>
-        <p>Primero a 2 victorias · gana 1 punto y recupera un corazón.</p>
+        <p>Primero a 2 victorias. Cada ronda con ganador suma +1 punto compartido a todos.</p>
       </header>
+
+      <article class="panel card-guide" aria-labelledby="card-guide-title">
+        <h3 id="card-guide-title">📖 Guía rápida de las cartas</h3>
+        <ul role="list">
+          @for (rule of cardGuide; track rule.id) {
+            <li><strong>{{ rule.emoji }} {{ rule.label }}</strong>
+              vence a {{ rule.beats[0].label }} y {{ rule.beats[1].label }};
+              pierde ante {{ rule.losesTo[0].label }} y {{ rule.losesTo[1].label }}.
+            </li>
+          }
+        </ul>
+      </article>
+
+      @if (isHost() && ['select', 'reveal'].includes(game.stage)) {
+        <article class="panel host-progress" aria-labelledby="host-progress-title">
+          <h3 id="host-progress-title">Elecciones en vivo · Ronda {{ game.round }}</h3>
+          <ul role="list">
+            @for (id of game.players; track id) {
+              <li>
+                <span>{{ ws.name(id) }}</span>
+                @if (hostChoice(id, game.round); as choice) {
+                  <strong>{{ cardEmoji(choice) }} {{ cardName(choice) }}</strong>
+                } @else if (game.committedIds?.includes(id)) {
+                  <span class="muted">Elección guardada</span>
+                } @else {
+                  <span class="muted">Eligiendo…</span>
+                }
+              </li>
+            }
+          </ul>
+        </article>
+      }
 
       @if (game.stage === 'lobby') {
         <article class="panel lobby">
@@ -75,17 +112,13 @@ const CARDS: { id: Clash3Card; label: string; emoji: string }[] = [
             <div class="cards" role="group" aria-label="Elige una de las cinco cartas">
               @for (card of cards; track card.id) {
                 <button class="card-choice" [disabled]="game.vetoedCard === card.id"
-                  (click)="choose(card.id, doubleDown())">
+                  (click)="choose(card.id)">
                   <span class="emoji" aria-hidden="true">{{ card.emoji }}</span>
                   <span>{{ card.label }}</span>
                   @if (game.vetoedCard === card.id) { <small>Vetada</small> }
                 </button>
               }
             </div>
-            <label class="double">
-              <input type="checkbox" [checked]="doubleDown()" (change)="doubleDown.set($any($event.target).checked)">
-              <span>🔥 Doble o nada: +2 si ganas, −2 si pierdes</span>
-            </label>
             @if (!game.sabotageUsedIds?.includes(ws.playerId())) {
               <details class="actions">
                 <summary>Acciones especiales</summary>
@@ -108,7 +141,7 @@ const CARDS: { id: Clash3Card; label: string; emoji: string }[] = [
               </details>
             }
           </article>
-        } @else {
+        } @else if (!isHost()) {
           <article class="panel waiting" role="status" aria-live="polite">
             <h3>🔒 Elección guardada</h3>
             <p>Esperando a los demás. Las cartas elegidas permanecen ocultas.</p>
@@ -172,15 +205,16 @@ const CARDS: { id: Clash3Card; label: string; emoji: string }[] = [
     .eyebrow{margin:0;color:var(--cyan);font-size:.72rem;font-weight:900;letter-spacing:.16em}
     .heading p:last-child,.muted{color:var(--muted);font-size:.86rem}
     .panel{padding:16px;text-align:left}.panel h3{margin:0 0 8px}
+    .card-guide ul,.host-progress ul{display:grid;gap:6px;margin:0;padding-inline-start:22px}
+    .card-guide li{font-size:.8rem;line-height:1.45}
+    .host-progress li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #ffffff18}
+    .host-progress strong{color:var(--lime);white-space:nowrap}
     .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:9px;margin:12px 0}
     .card-choice{display:grid;justify-items:center;align-content:center;gap:5px;min-block-size:108px;padding:9px;
       border:2px solid #ffffff25;background:linear-gradient(145deg,#2c1a40,var(--card));}
     .card-choice:disabled{opacity:.42}
     .card-choice .emoji{font-size:2rem}
     .card-choice small{font-size:.68rem;color:#ffc3d5}
-    .double{display:flex;align-items:center;gap:10px;min-block-size:48px;padding:8px 10px;
-      border:1px solid #ffc83d55;border-radius:14px;background:#ffc83d10;font-weight:800}
-    .double input{inline-size:22px;block-size:22px;accent-color:#ffc83d}
     .actions{margin-top:12px;border-top:1px solid #ffffff1e;padding-top:10px}
     .actions summary{cursor:pointer;font-weight:900;min-block-size:36px}
     .actions p{font-size:.86rem;font-weight:800}
@@ -204,13 +238,21 @@ const CARDS: { id: Clash3Card; label: string; emoji: string }[] = [
 export class Clash3Component implements OnDestroy {
   ws = inject(WsService);
   cards = CARDS;
+  cardGuide = CARD_GUIDE;
   reactions = ['🔥', '👏', '😈', '😱'];
-  doubleDown = signal(false);
   incomingInvite = signal<{ playerId: string; name: string } | null>(null);
+  hostProgress = signal<{
+    round: number;
+    stage: string;
+    playerIds: string[];
+    committedIds: string[];
+    choices: Array<{ playerId: string; card: Clash3Card }>;
+  } | null>(null);
   private offInvite = this.ws.on('duo:invited', (invite: { playerId: string; name: string }) =>
     this.incomingInvite.set(invite));
+  private offHostProgress = this.ws.on('clash3:host_progress', progress => this.hostProgress.set(progress));
 
-  ngOnDestroy() { this.offInvite(); }
+  ngOnDestroy() { this.offInvite(); this.offHostProgress(); }
   g() { return this.ws.state()?.phase === 'clash3' ? this.ws.state()?.activeMinigameState : null; }
   isPlayer() { return !!this.ws.playerId() && (this.g()?.players ?? []).includes(this.ws.playerId()); }
   isPaired(game: any, id: string) { return game.pairs?.some((pair: string[]) => pair.includes(id)); }
@@ -218,12 +260,13 @@ export class Clash3Component implements OnDestroy {
     this.ws.send('duo:respond', { fromPlayerId, accept });
     this.incomingInvite.set(null);
   }
-  choose(card: Clash3Card, doubleDown: boolean) {
-    this.ws.send('clash3:choose', { card, doubleDown });
-    this.doubleDown.set(false);
-  }
+  choose(card: Clash3Card) { this.ws.send('clash3:choose', { card }); }
   cardName(id: string) { return CARDS.find(card => card.id === id)?.label ?? id; }
   cardEmoji(id: string) { return CARDS.find(card => card.id === id)?.emoji ?? ''; }
+  hostChoice(id: string, round: number): Clash3Card | null {
+    const progress = this.hostProgress();
+    return progress?.round === round ? progress.choices.find(choice => choice.playerId === id)?.card ?? null : null;
+  }
   names(ids: string[] | undefined) { return (ids ?? []).map(id => this.ws.name(id)).join(', '); }
   standings(wins: Record<string, number> | undefined) {
     return Object.entries(wins ?? {}).map(([id, count]) => `${this.ws.name(id)} ${count}`).join(' · ');

@@ -15,7 +15,7 @@ export function riddleStart(r: Room, mode: RiddleMode) {
   const q = fresh(r, C.adivinanzas);
   r.secret = { answer: q.answer, answers: {} as Record<string, string> };
   const g: any = {
-    id: q.id, prompt: q.prompt, mode, timerMs: TIMER_MS,
+    id: q.id, type: q.type, difficulty: q.difficulty, prompt: q.prompt, mode, timerMs: TIMER_MS,
     options: mode === 'mc' ? shuffle([...q.options]) : undefined,
     serverTimestamp: Date.now(), endsAt: Date.now() + TIMER_MS,
     buzzedId: null, excluded: [], done: false,
@@ -36,8 +36,16 @@ export function sendAnswerToHost(r: Room) {
   const answer = r.secret?.answer;
   const id = r.game?.id;
   if (r.phase === 'riddle' && id && answer && !r.game.done && r.hostSessionId) {
-    io.to(r.hostSessionId).emit('riddle:host_answer', { answer, id });
+    const riddle = C.adivinanzas.find(item => item.id === id);
+    io.to(r.hostSessionId).emit('riddle:host_answer', {
+      answer, id, hint: riddle?.hostHint ?? '', type: riddle?.type ?? '', difficulty: riddle?.difficulty ?? '',
+    });
   }
+}
+
+function matchesAnswer(value: string, riddle: (typeof C.adivinanzas)[number]) {
+  const accepted = [riddle.answer, ...(riddle.acceptedAnswers ?? [])];
+  return accepted.some(answer => normalize(answer) === normalize(value));
 }
 
 function reveal(r: Room, winners: string[]) {
@@ -45,9 +53,11 @@ function reveal(r: Room, winners: string[]) {
 }
 
 function scoreAnswers(r: Room) {
-  const target = normalize(r.secret.answer);
-  const winners = live(r).filter(p => normalize(r.secret.answers[p.id] ?? '') === target);
-  winners.forEach(p => award(r, p));
+  const riddle = C.adivinanzas.find(item => item.id === r.game?.id);
+  const winners = riddle
+    ? live(r).filter(p => matchesAnswer(r.secret.answers[p.id] ?? '', riddle))
+    : [];
+  if (winners.length) award(r, winners[0]);
   reveal(r, winners.map(p => p.id));
 }
 
@@ -87,7 +97,8 @@ export function answer(r: Room, p: Player, value: string) {
 
   if (g.mode === 'buzzer') {
     if (g.buzzedId !== p.id) return;
-    if (normalize(v) === normalize(s.answer)) {
+    const riddle = C.adivinanzas.find(item => item.id === g.id);
+    if (riddle && matchesAnswer(v, riddle)) {
       award(r, p);
       return reveal(r, [p.id]);
     }

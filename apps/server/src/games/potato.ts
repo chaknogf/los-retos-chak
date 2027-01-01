@@ -1,6 +1,6 @@
 import type { Room, Player } from '../types';
 import { io, sync, schedule, touch } from '../rooms/roomManager';
-import { pick, shuffle, live, byId, eliminate, penalize, end } from './common';
+import { pick, shuffle, live, byId, eliminate, penalize, award, end } from './common';
 import { randomInt } from 'node:crypto';
 
 export function randomPotatoFuseMs(random: (min: number, max: number) => number = randomInt) {
@@ -63,7 +63,8 @@ export function explode(r: Room) {
   if (!p || g.done) return;
   const shielded = p.shieldCount > 0;
   const removed = eliminate(r, p, 'potato');
-  if (removed) penalize(r, p, 1); // el escudo absorbe eliminación y penalización
+  if (removed) penalize(r, p, 1);
+  if (live(r).length > 0) award(r, p);
   end(r, 'potato:stop', { loserId: p.id, shielded });
 }
 

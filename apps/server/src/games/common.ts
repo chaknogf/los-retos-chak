@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { Room, Player, Mode, GameMode } from '../types';
+import type { Room, Player, Mode, GameMode, Champion } from '../types';
 import { io, sync, schedule, clearTimer } from '../rooms/roomManager';
 
 export const pick = <T>(a: T[]): T => a[randomInt(a.length)];
@@ -26,31 +26,132 @@ export const live = (r: Room) => r.players.filter(p => p.isConnected && !p.isEli
 export const connected = (r: Room) => r.players.filter(p => p.isConnected);
 export const byId = (r: Room, id: string) => r.players.find(p => p.id === id);
 
-/** Conserva al primer jugador que alcanza el umbral durante esta partida. */
-export function checkChampion(r: Room, p: Player) {
-  if (!r.winner && p.score >= 10) {
-    r.winner = { playerId: p.id, name: p.name, emoji: p.emoji, score: p.score };
+export function changeScore(r: Room, p: Player, delta: number, adjustHearts = true) {
+  if (!delta) return;
+  p.score += delta;
+  if (adjustHearts) p.hearts = Math.max(0, Math.min(3, p.hearts + delta));
+}
+
+/** Un éxito entrega un punto compartido a cada jugador conectado. */
+export function award(
+  r: Room,
+  player: Player,
+  _n = 1,
+  _kind: 'standard' | 'prize' = 'standard',
+) {
+  const recipients = r.gameParticipants?.length
+    ? r.gameParticipants.map(id => byId(r, id)).filter((entry): entry is Player => !!entry)
+    : connected(r);
+  for (const recipient of recipients) {
+    changeScore(r, recipient, 1, false);
+  }
+  player.streak++;
+}
+
+/** Los fallos ya no restan puntos; se conserva el reinicio de racha interna. */
+export function penalize(_r: Room, p: Player, _n = 1) {
+  p.streak = 0;
+}
+
+function rankingScores(r: Room, data: Record<string, unknown>, playerIds: string[]) {
+  const scores = new Map(playerIds.map(id => [id, 0]));
+  const addLeaders = (ids: unknown, value = 1) => {
+    if (!Array.isArray(ids)) return;
+    for (const id of ids) if (typeof id === 'string' && scores.has(id)) scores.set(id, value);
+  };
+  const scoreObject = (value: unknown) => {
+    if (!value || typeof value !== 'object') return;
+    for (const [id, score] of Object.entries(value)) {
+      if (scores.has(id) && typeof score === 'number' && Number.isFinite(score)) scores.set(id, score);
+    }
+  };
+
+  switch (r.phase) {
+    case 'roulette':
+      if (r.game?.segment === 'premio' || r.game?.segment === 'pandora') {
+        addLeaders(playerIds);
+      } else if (data.outcome === 'completado' && typeof data.playerId === 'string') {
+        addLeaders([data.playerId]);
+      } else if (typeof data.playerId === 'string' && scores.has(data.playerId)) {
+        scores.set(data.playerId, -1);
+      }
+      break;
+    case 'riddle':
+      addLeaders(data.winners);
+      break;
+    case 'potato':
+      if (!data.shielded && typeof data.loserId === 'string' && scores.has(data.loserId)) {
+        scores.set(data.loserId, -1);
+      }
+      break;
+    case 'redgreen':
+      addLeaders(data.winners);
+      break;
+    case 'memory':
+      addLeaders([
+        ...(Array.isArray(data.survivors) ? data.survivors : []),
+        ...(Array.isArray(r.game?.matched) ? r.game.matched : []),
+        ...(Array.isArray(r.secret?.memoryClaims) ? r.secret.memoryClaims : []),
+      ]);
+      break;
+    case 'basta':
+      if (Array.isArray(data.results)) {
+        for (const result of data.results) {
+          if (result && typeof result.playerId === 'string' && scores.has(result.playerId) &&
+              typeof result.points === 'number') scores.set(result.playerId, result.points);
+        }
+      }
+      break;
+    case 'clash3':
+      scoreObject(data.scores);
+      break;
+  }
+  return scores;
+}
+
+/** Guarda el puesto de cada participante para calcular el promedio al cerrar el ciclo. */
+function recordGameRanking(r: Room, data: Record<string, unknown>) {
+  const playerIds = (r.gameParticipants?.length ? r.gameParticipants : connected(r).map(p => p.id))
+    .filter(id => byId(r, id));
+  if (!playerIds.length) return;
+  r.rankingStats ??= {};
+  const scores = rankingScores(r, data, playerIds);
+
+  for (const id of playerIds) {
+    const score = scores.get(id) ?? 0;
+    const place = 1 + [...scores.values()].filter(other => other > score).length;
+    const current = r.rankingStats[id] ?? { totalRank: 0, gamesPlayed: 0 };
+    current.totalRank += place;
+    current.gamesPlayed++;
+    r.rankingStats[id] = current;
   }
 }
 
-export function changeScore(r: Room, p: Player, delta: number) {
-  if (!delta) return;
-  p.score += delta;
-  p.hearts = Math.max(0, Math.min(3, p.hearts + delta));
-  if (delta > 0) checkChampion(r, p);
+export function resetRankings(r: Room) {
+  r.rankingStats = {};
+  r.winner = null;
 }
 
-/** Única vía para sumar puntos. Respeta el modo de puntuación y el multiplicador de Pandora. */
-export function award(r: Room, p: Player, n = 1, kind: 'standard' | 'prize' = 'standard') {
-  if (r.config.scoring === 'prizes' && kind === 'standard') { p.streak++; return; }
-  const points = n * r.multiplier;
-  changeScore(r, p, points);
-  p.streak++;
-}
+/** El mejor promedio de puestos gana; los empates son victorias compartidas. */
+export function rankingChampion(r: Room): Champion | null {
+  r.rankingStats ??= {};
+  const candidates = Object.entries(r.rankingStats)
+    .map(([id, stats]) => ({ player: byId(r, id), averageRank: stats.totalRank / stats.gamesPlayed }))
+    .filter((entry): entry is { player: Player; averageRank: number } =>
+      !!entry.player && Number.isFinite(entry.averageRank) && entry.averageRank > 0);
+  if (!candidates.length) return null;
 
-export function penalize(r: Room, p: Player, n = 1) {
-  changeScore(r, p, -n);
-  p.streak = 0;
+  const best = Math.min(...candidates.map(entry => entry.averageRank));
+  const winners = candidates.filter(entry => Math.abs(entry.averageRank - best) < 1e-9);
+  const first = winners[0].player;
+  return {
+    playerId: first.id,
+    playerIds: winners.map(entry => entry.player.id),
+    name: first.name,
+    emoji: first.emoji,
+    score: first.score,
+    averageRank: best,
+  };
 }
 
 /** Un escudo absorbe una eliminación. Nunca decide el cliente. */
@@ -72,6 +173,7 @@ export const setAutoNext = (fn: (r: Room) => void) => { autoNextFn = fn };
 /** Cierra el minijuego, limpia temporizadores, emite el evento final y agenda auto-rotación. */
 export function end(r: Room, event: string, data: Record<string, unknown>) {
   clearTimer(r);
+  recordGameRanking(r, data);
   r.game = { ...(r.game ?? {}), ...data, done: true };
   r.activeMinigameState = r.game;
   r.history = [...r.history.slice(-49), `${r.roundNumber}:${r.phase}`];
@@ -92,6 +194,7 @@ export function start(r: Room, mode: GameMode) {
   clearTimer(r);
   r.players.forEach(p => { p.isEliminatedInRound = false });
   r.phase = mode;
+  r.gameParticipants = connected(r).map(player => player.id);
   r.paused = false;
   r.pendingMode = undefined;
   r.game = null;

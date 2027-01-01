@@ -129,13 +129,8 @@ test('autoridad del servidor: solo anfitrión controla fases y puntajes', async 
   assert.equal(st.players.find((p: any) => p.id === pids[0]).score, 3);
 });
 
-test('El primer jugador que llega a 10 puntos gana el trofeo y queda anunciado', async () => {
+test('El trofeo se decide en el marcador por promedio de puestos, no por puntos', async () => {
   const { host, players, pids } = await makeRoom(3);
-  host.emit('host:override_score', { playerId: pids[0], delta: 9 });
-  const atNine = await waitState(host, s =>
-    s.players.some((p: any) => p.id === pids[0] && p.score === 9));
-  assert.equal(atNine.winner, null);
-
   const started = once(host, 'riddle:start');
   host.emit('riddle:start', { mode: 'buzzer' });
   await started;
@@ -146,19 +141,14 @@ test('El primer jugador que llega a 10 puntos gana el trofeo y queda anunciado',
   const revealed = once(host, 'riddle:reveal');
   host.emit('riddle:judge', { ok: true });
   await revealed;
-  const winnerState = await waitState(host, s => s.winner?.playerId === pids[0]);
-  assert.deepEqual(winnerState.winner, {
-    playerId: pids[0],
-    name: winnerState.players.find((p: any) => p.id === pids[0]).name,
-    emoji: winnerState.players.find((p: any) => p.id === pids[0]).emoji,
-    score: 10,
-  });
-
-  host.emit('host:override_score', { playerId: pids[1], delta: 10 });
-  const later = await waitState(host, s =>
-    s.players.some((p: any) => p.id === pids[1] && p.score === 10));
-  assert.equal(later.winner.playerId, pids[0], 'el ganador original no se reemplaza');
-}, { timeout: 15000 });
+  const resolvedState = await waitState(host, s => s.activeMinigameState?.done === true);
+  assert.equal(resolvedState.winner, null);
+  assert.deepEqual(resolvedState.players.map((p: any) => p.score), [1, 1, 1]);
+  host.emit('host:show_scoreboard');
+  const winnerState = await waitState(host, s => s.phase === 'scoreboard' && !!s.winner);
+  assert.deepEqual(winnerState.winner.playerIds, [pids[0]]);
+  assert.equal(winnerState.winner.averageRank, 1);
+}, { timeout: 20000 });
 
 test('Un código inválido responde de inmediato con un error de entrada legible', async () => {
   const player = await connect();
@@ -386,7 +376,7 @@ test('Ruleta: no repite jugador en giros consecutivos', async () => {
   }
 }, { timeout: 20000 });
 
-test('Ruleta: fallar una penitencia resta un punto automáticamente', async () => {
+test('Ruleta: fallar una penitencia da cero puntos y no castiga el marcador', async () => {
   const { host, players, pids } = await makeRoom(3);
   for (const playerId of pids) host.emit('host:override_score', { playerId, delta: 2 });
   await waitState(host, s => s.players.every((p: any) => p.score === 2));
@@ -427,13 +417,12 @@ test('Ruleta: fallar una penitencia resta un punto automáticamente', async () =
   const settled = once<any>(host, 'roulette:resolve');
   host.emit('roulette:resolve', { outcome: 'fallido' });
   const resolution = await settled;
-  assert.match(resolution.summary, /−1 punto/);
-  const after = await waitState(host, s =>
-    s.players.find((p: any) => p.id === result.playerId)?.score === 1);
-  assert.equal(after.players.find((p: any) => p.id === result.playerId).score, 1);
+  assert.match(resolution.summary, /0 puntos/);
+  const after = await waitState(host, s => s.players.every((p: any) => p.score === 2));
+  assert.deepEqual(after.players.map((p: any) => p.score), [2, 2, 2]);
 }, { timeout: 20000 });
 
-test('Chak-Clash 3: acepta invitación, oculta elecciones y resuelve un duelo en el servidor', async () => {
+test('Chak-Clash 3: el anfitrión ve elecciones privadas y los puntos son compartidos', async () => {
   const { host, players, pids } = await makeRoom(2);
   host.emit('host:override_score', { playerId: pids[0], delta: -2 });
   await waitState(host, s => s.players.find((p: any) => p.id === pids[0])?.hearts === 1);
@@ -470,9 +459,22 @@ test('Chak-Clash 3: acepta invitación, oculta elecciones y resuelve un duelo en
   const privateState = JSON.stringify(committed.activeMinigameState);
   assert.equal(privateState.includes('"mono"'), false);
   assert.equal(privateState.includes('"robot"'), false);
+  const hostProgress = new Promise<any>(resolve => {
+    const onProgress = (progress: any) => {
+      if (progress.choices.some((choice: any) => choice.playerId === pids[0] && choice.card === 'mono') &&
+          progress.choices.some((choice: any) => choice.playerId === pids[1] && choice.card === 'robot')) {
+        host.off('clash3:host_progress', onProgress);
+        resolve(progress);
+      }
+    };
+    host.on('clash3:host_progress', onProgress);
+  });
 
   const resultPromise = once<any>(host, 'clash3:result');
   players[1].emit('clash3:choose', { card: 'robot' });
+  const privateChoices = await hostProgress;
+  assert.ok(privateChoices.choices.some((choice: any) => choice.playerId === pids[0] && choice.card === 'mono'));
+  assert.ok(privateChoices.choices.some((choice: any) => choice.playerId === pids[1] && choice.card === 'robot'));
   const result = await resultPromise;
   assert.deepEqual(result.winners, [pids[0]]);
   assert.deepEqual(result.losers, [pids[1]]);
@@ -480,11 +482,12 @@ test('Chak-Clash 3: acepta invitación, oculta elecciones y resuelve un duelo en
     s.activeMinigameState?.stage === 'result' && s.activeMinigameState?.round === 2);
   assert.equal(finalState.players.find((p: any) => p.id === pids[0]).hearts, 2);
   assert.equal(finalState.players.find((p: any) => p.id === pids[1]).hearts, 2);
+  assert.deepEqual(finalState.players.map((p: any) => p.score), [-1, 1]);
   assert.equal(selecting.activeMinigameState.format, 'duo');
   assert.equal(vetoed.activeMinigameState.vetoUsedIds.includes(pids[0]), true);
 }, { timeout: 20000 });
 
-test('Basta: valida la letra, puntúa respuestas únicas y repetidas automáticamente', async () => {
+test('Basta: conserva ranking interno y reparte un punto compartido al haber aciertos', async () => {
   const { host, players, pids } = await makeRoom(3);
   host.emit('host:prepare_mode', { mode: 'basta' });
   await waitState(host, s => s.pendingMode === 'basta');
@@ -509,7 +512,8 @@ test('Basta: valida la letra, puntúa respuestas únicas y repetidas automática
   assert.equal(result.results.find((x: any) => x.playerId === pids[2]).pointsByCategory[categories[0]], 0);
 
   const finalState = await waitState(host, s => s.phase === 'basta' && s.activeMinigameState?.done);
-  assert.deepEqual(finalState.players.map((p: any) => p.score), [25, 25, 40]);
+  assert.deepEqual(finalState.players.map((p: any) => p.score), [1, 1, 1]);
+  assert.deepEqual(finalState.activeMinigameState.results.map((r: any) => r.points), [40, 25, 25]);
   assert.equal(JSON.stringify(finalState.activeMinigameState).includes('"answers"'), false);
 }, { timeout: 15000 });
 

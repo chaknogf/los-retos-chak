@@ -8,13 +8,14 @@ import { FeedbackService } from '../../../core/feedback.service';
   template: `
     @if (g(); as q) {
       <div class="panel">
-        <div class="top"><span class="tag">{{ modeLabel(q.mode) }}</span>
+        <div class="top"><span class="tag">{{ q.type ?? modeLabel(q.mode) }}{{ q.difficulty ? ' · ' + q.difficulty : '' }}</span>
           <span class="time" [class.low]="left() < 5000">{{ (left() / 1000).toFixed(0) }}s</span></div>
         <h2>{{ q.prompt }}</h2>
         </div>
         @if (isHost() && !q.done && hostAnswer()?.id === q.id) {
           <div class="host-answer" aria-live="polite">
             🔒 Respuesta correcta para el anfitrión: <strong>{{ hostAnswer()?.answer }}</strong>
+            @if (hostAnswer()?.hint) { <span class="host-hint">Pista: {{ hostAnswer()?.hint }}</span> }
           </div>
         }
 
@@ -93,6 +94,7 @@ import { FeedbackService } from '../../../core/feedback.service';
     .host-answer{margin-top:10px;padding:10px 12px;border:1px dashed #c8ff4d66;border-radius:12px;
       background:#c8ff4d0d;text-align:left;font-size:.88rem;color:#c8ff4d}
     .host-answer strong{color:#fff}
+    .host-hint{display:block;margin-top:5px;color:var(--muted)}
     .big-btn{min-height:84px;font-size:2rem;padding:24px}
     .muted{color:var(--muted);font-size:.85rem}
   `],
@@ -106,7 +108,7 @@ export class RiddleComponent implements OnDestroy {
   listening = signal(false);
   speechSupported = signal(false);
   speechMessage = signal('');
-  hostAnswer = signal<{ id: string; answer: string } | null>(null);
+  hostAnswer = signal<{ id: string; answer: string; hint?: string; type?: string; difficulty?: string } | null>(null);
   revealedAnswer = signal('');
   private lastId = '';
   private requestedAnswerId = '';

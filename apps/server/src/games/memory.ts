@@ -57,7 +57,7 @@ export function deal(r: Room, p: Player, force = false) {
   io.to(p.sid).emit('memory:deal', { face: { ...c.face }, peeksLeft });
 }
 
-/** 1º espionaje gratis; a partir del 2º resta 1 punto (mesa presencial: se ve la pantalla). */
+/** 1º espionaje gratis; los siguientes no alteran puntos (mesa presencial: se ve la pantalla). */
 export function peek(r: Room, p: Player) {
   if (r.phase !== 'memory' || !r.secret?.cards || r.game?.done) return;
   if (!r.secret.cards[p.id]) return;
@@ -116,16 +116,7 @@ export function turn(r: Room) {
 }
 
 function finishMemory(r: Room, survivors: string[], awardSurvivors = true) {
-  if (awardSurvivors) {
-    survivors.forEach(id => {
-      const p = r.players.find(x => x.id === id);
-      if (p) award(r, p);
-    });
-  }
-  for (const id of r.secret?.memoryClaims ?? []) {
-    const p = r.players.find(x => x.id === id);
-    if (p) award(r, p, 1, 'prize');
-  }
+  if (awardSurvivors && survivors.length) award(r, r.players.find(x => x.id === survivors[0])!);
   return end(r, 'memory:finish', { survivors });
 }
 
@@ -161,11 +152,9 @@ export function choose(r: Room, p: Player, targetId: string) {
   if (b.trap && !a.trap) {
     result = 'trap';
     if (eliminate(r, p, 'memory-impostor')) penalize(r, p, 1);
-    award(r, t, 1, 'prize'); // el impostor sobrevive y gana bono
   } else if (!a.trap && !b.trap && a.key === b.key) {
     result = 'match';
     award(r, p);
-    award(r, t);
     g.matched.push(p.id, t.id);
   }
 

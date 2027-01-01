@@ -96,18 +96,20 @@ export function finishBasta(r: Room) {
       return [category, count > 1 ? 5 : 10];
     }));
     const earned = Object.values(pointsByCategory).reduce((sum, points) => sum + points, 0);
-    const before = player.score;
-    if (earned > 0) award(r, player, earned);
     return {
       playerId: player.id,
       name: player.name,
       words: normalized[player.id],
       pointsByCategory,
       points: earned,
-      pointsAdded: player.score - before,
+      pointsAdded: 0,
     };
   }).sort((a, b) => b.points - a.points);
 
+  if (results.some(result => result.points > 0) && players[0]) {
+    award(r, players[0]);
+    results.forEach(result => { result.pointsAdded = 1; });
+  }
   r.secret = null;
   game.results = results;
   const summary = results.length

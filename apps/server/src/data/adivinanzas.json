@@ -1,14 +1,289 @@
 [
-  { "id": "ad01", "prompt": "Tiene dientes y no muerde", "answer": "El peine", "options": ["El peine", "El perro", "La sierra eléctrica", "El tiburón"] },
-  { "id": "ad02", "prompt": "Cuanto más le quitas, más grande es", "answer": "El hoyo", "options": ["El hoyo", "La deuda", "El globo", "La torre"] },
-  { "id": "ad03", "prompt": "Vuela sin alas y llora sin ojos", "answer": "La nube", "options": ["La nube", "El avión", "El humo", "La cometa"] },
-  { "id": "ad04", "prompt": "Tiene agujas y no sabe coser", "answer": "El reloj", "options": ["El reloj", "El sastre", "El cojín", "La brújula"] },
-  { "id": "ad05", "prompt": "Tengo llaves y no abro ninguna puerta", "answer": "El piano", "options": ["El piano", "El candado", "El mapa", "El coche"] },
-  { "id": "ad06", "prompt": "Siempre camino y nunca me muevo de mi sitio", "answer": "La carretera", "options": ["La carretera", "El río", "El tren", "El reloj"] },
-  { "id": "ad07", "prompt": "Me lavan y aunque más me lavan, más negro me pongo", "answer": "El agua", "options": ["El agua", "El carbón", "El barro", "La tinta"] },
-  { "id": "ad08", "prompt": "Tiene cuatro patas y no puede andar", "answer": "La mesa", "options": ["La mesa", "El perro", "La silla", "El gato"] },
-  { "id": "ad09", "prompt": "Cuanto más seco está, más moja", "answer": "La toalla", "options": ["La toalla", "La esponja", "La botella", "El paraguas"] },
-  { "id": "ad10", "prompt": "Tiene pico y no pica, tiene plumas y no vuela", "answer": "La pluma estilográfica", "options": ["La pluma estilográfica", "El loro", "El pingüino", "El erizo"] },
-  { "id": "ad11", "prompt": "Va contigo a todas partes pero nunca habla", "answer": "Tu sombra", "options": ["Tu sombra", "Tu mochila", "Tu reflejo", "Tu teléfono"] },
-  { "id": "ad12", "prompt": "Se rompe antes de usarse", "answer": "El huevo", "options": ["El huevo", "El cristal", "El papel", "El hielo"] }
+  {
+    "id": "adv_01",
+    "type": "Clásica",
+    "difficulty": "Fácil",
+    "prompt": "Tengo agujas pero no coso, tengo números pero no cuento y te aviso cuando llega tu turno. ¿Qué soy?",
+    "answer": "El reloj",
+    "hostHint": "Marca el tiempo en la pared o en la muñeca.",
+    "options": ["El reloj", "La brújula", "El calendario", "El termómetro"]
+  },
+  {
+    "id": "adv_02",
+    "type": "Clásica",
+    "difficulty": "Media",
+    "prompt": "Mientras más grande soy, menos me ves. ¿Qué soy?",
+    "answer": "La oscuridad",
+    "hostHint": "Se va cuando enciendes la luz.",
+    "options": ["La oscuridad", "La niebla", "Una montaña", "Una sombra"]
+  },
+  {
+    "id": "adv_03",
+    "type": "Clásica",
+    "difficulty": "Fácil",
+    "prompt": "Paso por ciudades y campos, pero nunca me muevo de mi sitio. ¿Qué soy?",
+    "answer": "El camino",
+    "acceptedAnswers": ["La carretera", "El sendero"],
+    "hostHint": "Te lleva de un lugar a otro.",
+    "options": ["El camino", "El tren", "El río", "El viento"]
+  },
+  {
+    "id": "adv_04",
+    "type": "Nueva · tech/fiesta",
+    "difficulty": "Fácil",
+    "prompt": "Tengo batería pero no camino, escucho tu voz pero no tengo oídos y a veces arruino el chiste con un «sin conexión». ¿Qué soy?",
+    "answer": "El celular",
+    "acceptedAnswers": ["El teléfono", "El móvil"],
+    "hostHint": "Vive en tu bolsillo o en tu mano.",
+    "options": ["El celular", "El parlante", "La radio", "El control remoto"]
+  },
+  {
+    "id": "adv_05",
+    "type": "Nueva · lógica",
+    "difficulty": "Media",
+    "prompt": "No soy reloj y tengo arena; me das la vuelta y vuelvo a empezar. ¿Qué soy?",
+    "answer": "El reloj de arena",
+    "hostHint": "Mide el tiempo con arena que cae de un bulbo a otro.",
+    "options": ["El reloj de arena", "Un embudo", "Una playa", "Un reloj de pulsera"]
+  },
+  {
+    "id": "adv_06",
+    "type": "Nueva · lógica",
+    "difficulty": "Media",
+    "prompt": "No tengo candado, pero puedo guardar un secreto; si me rompes, no hace falta tocarme. ¿Qué soy?",
+    "answer": "Una promesa",
+    "acceptedAnswers": ["La palabra"],
+    "hostHint": "Se cumple o se rompe.",
+    "options": ["Una promesa", "Una caja", "Una contraseña", "Un espejo"]
+  },
+  {
+    "id": "adv_07",
+    "type": "Clásica",
+    "difficulty": "Fácil",
+    "prompt": "Blanquita por dentro, verde por fuera; si quieres que te lo diga, espera. ¿Qué soy?",
+    "answer": "La pera",
+    "hostHint": "Es una fruta.",
+    "options": ["La pera", "La manzana", "El kiwi", "La uva"]
+  },
+  {
+    "id": "adv_08",
+    "type": "Nueva · sonido",
+    "difficulty": "Fácil",
+    "prompt": "Nací de un golpe, vivo en el aire, repito lo que dices pero nunca invento nada. ¿Qué soy?",
+    "answer": "El eco",
+    "hostHint": "Suele responder en montañas o pasillos largos.",
+    "options": ["El eco", "El ruido", "El viento", "La canción"]
+  },
+  {
+    "id": "adv_09",
+    "type": "Nueva · cotidiana",
+    "difficulty": "Fácil",
+    "prompt": "Tengo dientes pero no muerdo, arreglo melenas pero no soy peluquero. ¿Qué soy?",
+    "answer": "El peine",
+    "hostHint": "Está en el baño o en la mochila.",
+    "options": ["El peine", "La tijera", "El cepillo de dientes", "La cremallera"]
+  },
+  {
+    "id": "adv_10",
+    "type": "Clásica",
+    "difficulty": "Media",
+    "prompt": "Entro a la casa por el tejado y salgo por la chimenea. ¿Qué soy?",
+    "answer": "El humo",
+    "hostHint": "Suele oler a leña o a asado.",
+    "options": ["El humo", "La lluvia", "El viento", "El hollín"]
+  },
+  {
+    "id": "adv_11",
+    "type": "Nueva · juego/social",
+    "difficulty": "Fácil",
+    "prompt": "Todos me piden en la mesa, nadie me puede guardar en el bolsillo y si me repites demasiado pierdo gracia. ¿Qué soy?",
+    "answer": "Un chiste",
+    "hostHint": "Hace que Chakita cambie a «laugh».",
+    "options": ["Un chiste", "Una servilleta", "Una canción", "Una receta"]
+  },
+  {
+    "id": "adv_12",
+    "type": "Nueva · óptica",
+    "difficulty": "Fácil",
+    "prompt": "Copio tu cara al milímetro, levanto la mano cuando tú la bajas, pero nunca te saludo primero. ¿Qué soy?",
+    "answer": "El espejo",
+    "hostHint": "Depende del cristal y de la luz.",
+    "options": ["El espejo", "Una fotografía", "Una ventana", "Una cámara"]
+  },
+  {
+    "id": "adv_13",
+    "type": "Clásica",
+    "difficulty": "Fácil",
+    "prompt": "Oro parece, plata no es; quien no lo adivine, bien tonto es. ¿Qué soy?",
+    "answer": "El plátano",
+    "acceptedAnswers": ["La banana"],
+    "hostHint": "Se pela antes de comerse.",
+    "options": ["El plátano", "La naranja", "El mango", "El limón"]
+  },
+  {
+    "id": "adv_14",
+    "type": "Nueva · tiempo",
+    "difficulty": "Media",
+    "prompt": "Soy el único ladrón que se lleva el presente sin dejar huellas ni poder devolverlo. ¿Qué soy?",
+    "answer": "El tiempo",
+    "hostHint": "Corre igual para el anfitrión y para el último.",
+    "options": ["El tiempo", "El viento", "El sueño", "El olvido"]
+  },
+  {
+    "id": "adv_15",
+    "type": "Nueva · cierre",
+    "difficulty": "Fácil",
+    "prompt": "Tengo hojas pero no soy árbol, tengo lomo pero no soy animal y te abro mundos sin mover un pie. ¿Qué soy?",
+    "answer": "Un libro",
+    "hostHint": "Se lee de principio a fin.",
+    "options": ["Un libro", "Un cuaderno", "Un mapa", "Una revista"]
+  },
+  {
+    "id": "adv_56",
+    "type": "Nueva · tech",
+    "difficulty": "Fácil",
+    "prompt": "En tu bolsillo me meto, te aviso si llega un reto, y si me quedo al uno por ciento te vuelvo un fiel devoto del enchufe. ¿Qué soy?",
+    "answer": "El celular",
+    "acceptedAnswers": ["El teléfono", "El móvil"],
+    "hostHint": "Va contigo a todas partes.",
+    "options": ["El celular", "La cartera", "El cargador", "El reloj"]
+  },
+  {
+    "id": "adv_57",
+    "type": "Nueva · tech",
+    "difficulty": "Fácil",
+    "prompt": "Sin cables me presumo, en tu estuche me consumo, y cuando me sacas del nido a veces solo suena un oído. ¿Qué soy?",
+    "answer": "Los auriculares inalámbricos",
+    "acceptedAnswers": ["Los audífonos inalámbricos", "Los auriculares"],
+    "hostHint": "Son dos piezas pequeñas para escuchar audio.",
+    "options": ["Los auriculares inalámbricos", "Un altavoz", "Un micrófono", "Un cargador"]
+  },
+  {
+    "id": "adv_58",
+    "type": "Nueva · tech",
+    "difficulty": "Media",
+    "prompt": "En la nube me escondo, no peso nada en este mundo, pero si se cae la red ya no hay foto que ver. ¿Qué soy?",
+    "answer": "La nube",
+    "hostHint": "Guarda archivos sin ocupar un disco duro en tu mano.",
+    "options": ["La nube", "Una galería", "Un satélite", "Una memoria USB"]
+  },
+  {
+    "id": "adv_59",
+    "type": "Nueva · tech",
+    "difficulty": "Fácil",
+    "prompt": "Cuadrito blanco y negro que escaneas con esmero, te muestra el menú o el pago sin sacar ni un dinero. ¿Qué soy?",
+    "answer": "Un código QR",
+    "acceptedAnswers": ["El código QR"],
+    "hostHint": "Se lee con la cámara del teléfono.",
+    "options": ["Un código QR", "Un código de barras", "Un tablero", "Un código postal"]
+  },
+  {
+    "id": "adv_60",
+    "type": "Nueva · social",
+    "difficulty": "Media",
+    "prompt": "Te digo «ya voy saliendo» y sigo en pantuflas viendo; si me crees demasiado, te dejo esperando. ¿Qué soy?",
+    "answer": "El mensaje de «ya casi llego»",
+    "acceptedAnswers": ["El mensaje de ya casi llego", "Un mensaje de que ya voy"],
+    "hostHint": "Clásico del chat grupal.",
+    "options": ["El mensaje de «ya casi llego»", "Una invitación", "Una alarma", "Una llamada perdida"]
+  },
+  {
+    "id": "adv_61",
+    "type": "Nueva · cotidiana",
+    "difficulty": "Fácil",
+    "prompt": "Si te duermes yo te grito, con «cinco minutos» me quito, y cuando toca despertar finjo no haber sonado jamás. ¿Qué soy?",
+    "answer": "La alarma",
+    "hostHint": "Suele estar programada en el teléfono.",
+    "options": ["La alarma", "El timbre", "El despertador de otra persona", "El reloj"]
+  },
+  {
+    "id": "adv_62",
+    "type": "Nueva · tech",
+    "difficulty": "Media",
+    "prompt": "Te armo un texto o un poema, resuelvo algún dilema, pero a veces con descaro invento un dato bien raro. ¿Qué soy?",
+    "answer": "Una inteligencia artificial",
+    "acceptedAnswers": ["Una IA", "La inteligencia artificial"],
+    "hostHint": "Responde preguntas en un chat.",
+    "options": ["Una inteligencia artificial", "Un buscador", "Un diccionario", "Un corrector"]
+  },
+  {
+    "id": "adv_63",
+    "type": "Nueva · tech",
+    "difficulty": "Fácil",
+    "prompt": "En tu muñeca me amarro, mido tus pasos sin carro, y si no cierras los anillos te juzgo con un brillo. ¿Qué soy?",
+    "answer": "El smartwatch",
+    "acceptedAnswers": ["El reloj inteligente"],
+    "hostHint": "Es un reloj que también cuenta actividad.",
+    "options": ["El smartwatch", "Un cronómetro", "Una pulsera", "Un teléfono"]
+  },
+  {
+    "id": "adv_64",
+    "type": "Nueva · entretenimiento",
+    "difficulty": "Media",
+    "prompt": "Prometes ver uno y ya, pero el próximo empieza allá; a las tres de la mañana aún discutes el final. ¿Qué soy?",
+    "answer": "Una plataforma de streaming",
+    "acceptedAnswers": ["El streaming", "Una plataforma de series"],
+    "hostHint": "Tiene series y películas para ver por internet.",
+    "options": ["Una plataforma de streaming", "Un cine", "Un canal de noticias", "Una videollamada"]
+  },
+  {
+    "id": "adv_65",
+    "type": "Nueva · tech",
+    "difficulty": "Difícil",
+    "prompt": "Entro volando a la sala, pero si todos se instalan con videos en alta gama me pongo lento y se traba la trama. ¿Qué soy?",
+    "answer": "El Wi-Fi",
+    "acceptedAnswers": ["La red Wi-Fi", "El wifi"],
+    "hostHint": "Da conexión a internet en casa.",
+    "options": ["El Wi-Fi", "La televisión", "El teléfono", "El cable de red"]
+  },
+  {
+    "id": "adv_66",
+    "type": "Nueva · tech",
+    "difficulty": "Media",
+    "prompt": "Acercas tu tarjeta o tu teléfono, hago un «bip» bien amable y cobro el café sin sacar efectivo. ¿Qué soy?",
+    "answer": "El pago sin contacto",
+    "acceptedAnswers": ["El pago contactless", "El pago NFC", "NFC"],
+    "hostHint": "Funciona acercando la tarjeta o el teléfono.",
+    "options": ["El pago sin contacto", "Un código QR", "Una transferencia", "Una tarjeta de regalo"]
+  },
+  {
+    "id": "adv_67",
+    "type": "Nueva · redes",
+    "difficulty": "Fácil",
+    "prompt": "Video corto y vertical que te atrapa sin final, y hace que toda la mesa repita el mismo audio al final. ¿Qué soy?",
+    "answer": "Un reel",
+    "acceptedAnswers": ["Un video corto", "Un vídeo corto", "Un reel de redes"],
+    "hostHint": "Es un formato de video corto en redes sociales.",
+    "options": ["Un reel", "Un documental", "Una historia escrita", "Un podcast"]
+  },
+  {
+    "id": "adv_68",
+    "type": "Nueva · tech",
+    "difficulty": "Difícil",
+    "prompt": "Nadie recuerda mi clave, pero todos se la saben cuando el sistema te pide cambiarla con un símbolo grave. ¿Qué soy?",
+    "answer": "La contraseña",
+    "acceptedAnswers": ["La clave", "Una contraseña"],
+    "hostHint": "Protege el acceso a tu cuenta.",
+    "options": ["La contraseña", "El nombre de usuario", "El código postal", "El correo electrónico"]
+  },
+  {
+    "id": "adv_69",
+    "type": "Nueva · tech",
+    "difficulty": "Fácil",
+    "prompt": "Mi barra avanza a su modo, cancelar tarda un buen todo, y al terminar el proceso te pido reiniciar de nuevo. ¿Qué soy?",
+    "answer": "Una descarga",
+    "acceptedAnswers": ["La descarga", "Una actualización"],
+    "hostHint": "A veces instala una actualización del sistema.",
+    "options": ["Una descarga", "Una búsqueda", "Una llamada", "Una copia impresa"]
+  },
+  {
+    "id": "adv_70",
+    "type": "Nueva · tech/fiesta",
+    "difficulty": "Difícil",
+    "prompt": "En llamada digo «¿me oyes?», me congelo con los héroes, y cuando suelta la risa recién vuelvo con prisas. ¿Qué soy?",
+    "answer": "El lag",
+    "acceptedAnswers": ["La latencia", "El retraso de conexión"],
+    "hostHint": "Es una demora en la conexión en vivo.",
+    "options": ["El lag", "El eco", "El micrófono", "La batería"]
+  }
 ]

@@ -4,7 +4,7 @@ import type {
   ReceivedRoulettePoseSample, RouletteCameraAngle, RoulettePoseFusion, RouletteEffortSample,
 } from '../types';
 import { C } from '../data';
-import { io, sync } from '../rooms/roomManager';
+import { io, sync, schedule } from '../rooms/roomManager';
 import { pick, shuffle, fresh, live, connected, byId, award, changeScore, penalize, end } from './common';
 
 // La penitencia ocupa la mitad de la ruleta; conserva una casilla para cada otro reto.
@@ -157,7 +157,17 @@ export function spin(r: Room) {
     g.card = null;
     g.accepted = false;
   } else if (segment === 'premio') {
-    g.card = fresh(r, C.premios);
+    g.card = { id: 'group-point', text: 'Premio compartido: todos reciben +1 punto.' };
+    const seed = g.seed;
+    schedule(r, DURATION_MS, () => {
+      if (r.phase !== 'roulette' || r.game?.seed !== seed || r.game?.done) return;
+      award(r, p, 1, 'prize');
+      end(r, 'roulette:resolve', {
+        outcome: 'completado',
+        playerId: p.id,
+        summary: 'Premio compartido: todos reciben +1 punto.',
+      });
+    });
   } else if (segment === 'pandora') {
     g.card = fresh(r, C.pandora);
     if (g.card.rule) r.rules = [g.card.rule];
@@ -270,11 +280,9 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
 
   if (outcome === 'completado') {
     if (g.segment === 'penitencia') {
-      award(r, p, 1, 'standard');
-      summary = `${p.name} cumplió la penitencia (+1)`;
+          summary = `${p.name} cumplió la penitencia: todos reciben +1 punto`;
     } else if (g.segment === 'chiste') {
-      award(r, p, 1, 'standard');
-      summary = `${p.name} hizo reír al grupo (+1)`;
+          summary = `${p.name} hizo reír al grupo: todos reciben +1 punto`;
     } else if (g.segment === 'premio' && card) {
       const e = card.effect;
       if (e === 'shield') {
@@ -283,12 +291,9 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
       } else if (e === 'steal') {
         const richest = [...r.players].sort((a, b) => b.score - a.score).find(x => x.id !== p.id);
         if (richest && richest.score > 0) {
-           penalize(r, richest, 1);
-          award(r, p, 1, 'prize');
           summary = `${p.name} roba 1 punto a ${richest.name}`;
         } else summary = `${p.name} no pudo robar puntos`;
       } else if (e === 'group') {
-        connected(r).forEach(x => award(r, x, 1, 'prize'));
         summary = '¡Premio grupal! Todos +1';
       } else if (e === 'skip') {
         r.secret = { ...(r.secret ?? {}), memorySkip: p.id };
@@ -297,28 +302,16 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
         r.rules = [`${p.name} elige la próxima canción o reto`];
         summary = `${p.name} elige la próxima canción o reto`;
       } else {
-        award(r, p, card.points ?? 1, 'prize');
         summary = `${p.name} gana ${card.points ?? 1} puntos`;
       }
     } else if (g.segment === 'pandora' && card) {
       switch (card.effect) {
-        case 'swap': {
-          const sorted = [...r.players].sort((a, b) => a.score - b.score);
-          const first = sorted[0], last = sorted[sorted.length - 1];
-          if (first && last && first !== last) {
-            const firstScore = first.score, lastScore = last.score;
-            changeScore(r, first, lastScore - firstScore);
-            changeScore(r, last, firstScore - lastScore);
-          }
-          summary = `Intercambio: ${first?.name} ↔ ${last?.name}`;
-          break;
-        }
         case 'double':
           r.multiplier = 2;
           summary = 'La próxima ronda vale x2';
           break;
         case 'silence':
-          r.rules = [card.rule, 'Silencio: quien hable antes del próximo juego pierde 1 punto'];
+          r.rules = [card.rule, 'Silencio hasta que empiece el próximo juego'];
           summary = 'Silencio absoluto activado';
           break;
         case 'vote':
@@ -341,17 +334,19 @@ export function resolve(r: Room, outcome: ResolveOutcome) {
           summary = card.text;
       }
     }
+    // Un reto o giro completado reparte siempre un único punto compartido.
+    award(r, p, 1, g.segment === 'premio' ? 'prize' : 'standard');
   } else if (outcome === 'fallido') {
     if (g.segment === 'penitencia' || g.segment === 'chiste') {
       penalize(r, p, 1);
-      summary = `${p.name} no completó el reto: −1 punto`;
+      summary = `${p.name} no completó el reto: 0 puntos`;
     } else {
       summary = `${p.name} no completó el reto`;
     }
   } else {
     if (g.segment === 'penitencia' || g.segment === 'chiste') {
       penalize(r, p, 1);
-      summary = `${p.name} omitió el reto: −1 punto`;
+      summary = `${p.name} omitió el reto: 0 puntos`;
     } else {
       summary = `${p.name} omitió el reto`;
     }

@@ -24,6 +24,22 @@ function privateState(r: Room): any {
   r.secret ??= {};
   return r.secret;
 }
+/** La selección privada se comparte únicamente con el socket del anfitrión. */
+export function sendClash3HostProgress(r: Room) {
+  const g = game(r);
+  if (r.phase !== 'clash3' || !g || !r.hostSessionId) return;
+  const choices = privateState(r).clash3?.choices ?? {};
+  io.to(r.hostSessionId).emit('clash3:host_progress', {
+    round: g.round,
+    stage: g.stage,
+    playerIds: [...(g.players ?? [])],
+    committedIds: [...(g.committedIds ?? [])],
+    choices: Object.entries(choices).map(([playerId, choice]: [string, any]) => ({
+      playerId,
+      card: choice.card,
+    })),
+  });
+}
 function validPlayer(r: Room, p: Player) {
   return r.phase === 'clash3' && live(r).some(x => x.id === p.id);
 }
@@ -119,6 +135,7 @@ function openRound(r: Room) {
   g.endsAt = Date.now() + 30000;
   r.activeMinigameState = g;
   sync(r);
+  sendClash3HostProgress(r);
   schedule(r, 30000, () => resolveRound(r));
 }
 
@@ -154,12 +171,13 @@ export function respondDuo(r: Room, p: Player, fromId: string, accept: boolean) 
   else sync(r);
 }
 
-export function chooseClash3(r: Room, p: Player, card: Clash3Card, doubleDown = false) {
+export function chooseClash3(r: Room, p: Player, card: Clash3Card) {
   const g = game(r), s = privateState(r).clash3;
   if (!validPlayer(r, p) || g.stage !== 'select' || !CARD_SET.has(card) || g.vetoedCard === card) return;
-  s.choices[p.id] = { card, doubleDown: doubleDown === true };
+  s.choices[p.id] = { card };
   g.committedIds = [...new Set([...(g.committedIds ?? []), p.id])];
   sync(r);
+  sendClash3HostProgress(r);
   if (g.players.filter((id: string) => byId(r, id)?.isConnected).every((id: string) => s.choices[id])) beginReveal(r);
 }
 
@@ -178,6 +196,7 @@ export function vetoClash3(r: Room, p: Player, card: Clash3Card) {
     vetoUsedIds: [...s.vetoUsed],
     committedIds: (game(r).committedIds ?? []).filter((id: string) => !invalidated.includes(id)),
   });
+  sendClash3HostProgress(r);
 }
 
 export function reactClash3(r: Room, p: Player, reaction: string) {
@@ -215,7 +234,7 @@ function settleSabotage(r: Room, defended: boolean) {
     const replacement = pick(replacements);
     if (s.choices[targetId]) s.choices[targetId].card = replacement;
     else {
-      s.choices[targetId] = { card: replacement, doubleDown: false };
+      s.choices[targetId] = { card: replacement };
       g.committedIds = [...new Set([...(g.committedIds ?? []), targetId])];
     }
   }
@@ -224,6 +243,7 @@ function settleSabotage(r: Room, defended: boolean) {
   delete g.defenseEndsAt;
   r.activeMinigameState = g;
   sync(r);
+  sendClash3HostProgress(r);
   if (g.players.filter((id: string) => byId(r, id)?.isConnected).every((id: string) => s.choices[id])) beginReveal(r);
   else schedule(r, 30000, () => resolveRound(r));
 }
@@ -242,6 +262,7 @@ function beginReveal(r: Room) {
   r.activeMinigameState = g;
   schedule(r, REVEAL_STEP_MS, () => revealNext(r));
   sync(r);
+  sendClash3HostProgress(r);
 }
 
 function revealNext(r: Room) {
@@ -283,12 +304,18 @@ export function resolveRound(r: Room) {
     if (wins > losses) {
       roundWinners.push(id);
       g.wins[id] = (g.wins[id] ?? 0) + 1;
-      award(r, byId(r, id)!, s.choices[id].doubleDown ? 2 : 1);
+      const winner = byId(r, id);
+      if (winner) winner.hearts = Math.min(3, winner.hearts + 1);
     } else if (losses > wins) {
       roundLosers.push(id);
-      penalize(r, byId(r, id)!, s.choices[id].doubleDown ? 2 : 1);
+      const loser = byId(r, id);
+      if (loser) {
+        penalize(r, loser);
+        loser.hearts = Math.max(0, loser.hearts - 1);
+      }
     }
   }
+  if (roundWinners.length) award(r, byId(r, roundWinners[0])!);
   const top = active.some((id: string) => g.wins[id] >= TARGET_WINS);
   const completed = g.round >= MAX_ROUNDS || top || active.length < 2;
   const championIds = completed

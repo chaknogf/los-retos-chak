@@ -23,6 +23,7 @@ export function createRoom(sid: string): Room {
     code, hostSessionId: sid, hostToken: randomUUID(), createdAt: Date.now(), lastActivityAt: Date.now(),
     phase: 'lobby', roundNumber: 0, players: [], paused: false, multiplier: 1, history: [],
     activeMinigameState: null, game: null, secret: null, used: new Set(), winner: null,
+    gameParticipants: [], rankingStats: {},
     config: {
       cycle: ['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta', 'clash3'], cycleIndex: 0, autoRotate: false,
       level: 'suave', sensitivity: 'media', scoring: 'points', graceMs: 450, trap: false,
@@ -69,12 +70,13 @@ export function publicGame(r: Room): any {
 
 export function sync(r: Room) {
   r.lastActivityAt = Date.now();
-  const { code, phase, roundNumber, config, paused, multiplier, winner, pendingMode, history, rules } = r;
+  const { code, phase, roundNumber, config, paused, multiplier, winner, pendingMode, history, rules, rankingStats } = r;
   const players: PublicPlayer[] = r.players.map(({ sessionToken, sid, reconnectExpiresAt: _expires, ...p }) => p);
   const state: PublicRoomState = {
     code, phase, roundNumber, config: { ...config, cycle: [...config.cycle] },
     paused, multiplier, winner, pendingMode, history: [...history], rules,
     activeMinigameState: publicGame(r),
+    rankingStats: { ...rankingStats },
     players, serverTimestamp: Date.now(),
   };
   io.to(code).emit('room:state', state);

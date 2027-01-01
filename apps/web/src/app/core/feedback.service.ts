@@ -20,7 +20,7 @@ export class FeedbackService {
   }
 
   signal(s: 'red' | 'green' | 'calibrate') {
-    if (s === 'red') { this.audio.red(); this.vibrate(90); this.pulse('rgba(215,25,63,.45)', 260); }
+    if (s === 'red') { this.audio.buzz(); this.vibrate(90); this.pulse('rgba(215,25,63,.45)', 260); }
     else if (s === 'green') { this.audio.green(); this.vibrate(40); this.pulse('rgba(18,150,74,.4)', 220); }
     else { this.audio.flip(); this.pulse('rgba(168,85,247,.35)', 200); }
   }

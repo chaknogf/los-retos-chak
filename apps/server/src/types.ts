@@ -81,9 +81,16 @@ export interface Player {
 
 export interface Champion {
   playerId: string;
+  playerIds: string[];
   name: string;
   emoji: string;
   score: number;
+  averageRank: number;
+}
+
+export interface PlayerRankingStats {
+  totalRank: number;
+  gamesPlayed: number;
 }
 
 export type PublicPlayer = Omit<Player, 'sessionToken' | 'sid' | 'reconnectExpiresAt'>;
@@ -122,6 +129,8 @@ export interface Room {
   players: Player[];
   config: CycleConfig;
   activeMinigameState: any; // proyección pública del juego actual
+  gameParticipants: string[];
+  rankingStats: Record<string, PlayerRankingStats>;
   history: string[];
   paused: boolean;
   multiplier: number;
@@ -143,6 +152,7 @@ export interface PublicRoomState {
   players: PublicPlayer[];
   config: CycleConfig;
   activeMinigameState: any;
+  rankingStats: Record<string, PlayerRankingStats>;
   history: string[];
   paused: boolean;
   multiplier: number;
@@ -162,7 +172,16 @@ export interface Penitencia {
 }
 export interface Premio { id: string; text: string; points: number; effect: string | null }
 export interface Chiste { id: string; text: string }
-export interface Adivinanza { id: string; prompt: string; answer: string; options: string[] }
+export interface Adivinanza {
+  id: string;
+  type?: string;
+  difficulty?: string;
+  prompt: string;
+  answer: string;
+  acceptedAnswers?: string[];
+  hostHint?: string;
+  options: string[];
+}
 export interface PandoraEvent { id: string; text: string; effect: string; rule: string }
 export interface CardFace { icon: string; color: string; rotate: number; badge: string; border: string; scale: number; pattern: string }
 export interface MemoryCardDef { key: string; label: string; normal: CardFace; impostor: CardFace }
@@ -193,7 +212,7 @@ export interface ClientToServerEvents {
   'roulette:resolve': (data: { outcome: ResolveOutcome }) => void;
   'duo:invite': (data?: { targetPlayerId?: string }) => void;
   'duo:respond': (data: { fromPlayerId: string; accept: boolean }) => void;
-  'clash3:choose': (data: { card: Clash3Card; doubleDown?: boolean }) => void;
+  'clash3:choose': (data: { card: Clash3Card }) => void;
   'clash3:veto': (data: { card: Clash3Card }) => void;
   'clash3:react': (data: { reaction: '🔥' | '👏' | '😈' | '😱' }) => void;
   'clash3:sabotage': (data: { targetPlayerId: string }) => void;
@@ -241,10 +260,23 @@ export interface ServerToClientEvents {
   'clash3:reveal': (data: { playerId: string; card: Clash3Card }) => void;
   'clash3:result': (data: any) => void;
   'clash3:reaction': (data: { playerId: string; reaction: string }) => void;
+  'clash3:host_progress': (data: {
+    round: number;
+    stage: string;
+    playerIds: string[];
+    committedIds: string[];
+    choices: Array<{ playerId: string; card: Clash3Card }>;
+  }) => void;
   'basta:result': (data: any) => void;
   'riddle:start': (data: any) => void;
   'riddle:reveal': (data: any) => void;
-  'riddle:host_answer': (data: { answer: string; id: string }) => void;
+  'riddle:host_answer': (data: {
+    answer: string;
+    id: string;
+    hint: string;
+    type: string;
+    difficulty: string;
+  }) => void;
   'potato:tick': (data: any) => void;
   'potato:stop': (data: any) => void;
   'redgreen:signal': (data: any) => void;

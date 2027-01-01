@@ -170,6 +170,7 @@ io.on('connection', (s: Socket) => {
       ack({ host: true, code: r.code });
       G.sendAnswerToHost(r);
       G.sendRouletteAnimalHint(r);
+      G.sendClash3HostProgress(r);
       return M.sync(r);
     }
     const p = r.players.find(x => x.sessionToken === d.token);
@@ -226,6 +227,7 @@ io.on('connection', (s: Socket) => {
     if (!['roulette', 'riddle', 'potato', 'redgreen', 'memory', 'basta', 'clash3'].includes(mode)) {
       throw new Error('Minijuego no válido');
     }
+    if (r.phase === 'lobby' || r.phase === 'scoreboard') G.resetRankings(r);
     const cycleIndex = r.config.cycle.indexOf(mode);
     if (cycleIndex >= 0) r.config.cycleIndex = cycleIndex;
     M.setPaused(r, true);
@@ -266,6 +268,7 @@ io.on('connection', (s: Socket) => {
     clearHostBoard(r);
     r.phase = 'scoreboard';
     r.activeMinigameState = null;
+    r.winner = G.rankingChampion(r);
     M.sync(r);
   });
   host('host:back_to_lobby', r => clearHostBoard(r));
@@ -308,7 +311,7 @@ io.on('connection', (s: Socket) => {
   /* ---------- Chak-Clash 3 ---------- */
   player('duo:invite', (r, p, d) => G.inviteDuo(r, p, d.targetPlayerId));
   player('duo:respond', (r, p, d) => G.respondDuo(r, p, String(d.fromPlayerId ?? ''), d.accept === true));
-  player('clash3:choose', (r, p, d) => G.chooseClash3(r, p, d.card, d.doubleDown === true));
+  player('clash3:choose', (r, p, d) => G.chooseClash3(r, p, d.card));
   player('clash3:veto', (r, p, d) => G.vetoClash3(r, p, d.card));
   player('clash3:react', (r, p, d) => G.reactClash3(r, p, String(d.reaction ?? '')));
   player('clash3:sabotage', (r, p, d) => G.sabotageClash3(r, p, String(d.targetPlayerId ?? '')));

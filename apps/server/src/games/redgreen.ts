@@ -109,6 +109,6 @@ export function moved(r: Room, p: Player, clientTimestamp?: number, delta?: numb
 
 function finishLight(r: Room) {
   const winners = live(r);
-  winners.forEach(p => award(r, p));
+  if (winners.length) award(r, winners[0]);
   end(r, 'redgreen:finish', { winners: winners.map(p => p.id) });
 }

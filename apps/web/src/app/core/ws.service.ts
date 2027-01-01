@@ -76,8 +76,9 @@ export class WsService {
       if (v.holderId === this.playerId()) this.feedback.tick(v.passes ?? 0);
     });
     this.socket.on('redgreen:signal', (v: any) => {
-      if (!this.isHost() && v.signal !== this.lastSignal) {
-        this.lastSignal = v.signal;
+      const key = `${v.at ?? ''}:${v.signal}`;
+      if (key !== this.lastSignal) {
+        this.lastSignal = key;
         this.feedback.signal(v.signal);
       }
     });

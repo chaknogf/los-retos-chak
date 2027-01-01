@@ -24,9 +24,16 @@ export type Clash3Card = 'mono' | 'pirata' | 'robot' | 'ninja' | 'zombi';
 
 export interface Champion {
   playerId: string;
+  playerIds: string[];
   name: string;
   emoji: string;
   score: number;
+  averageRank: number;
+}
+
+export interface PlayerRankingStats {
+  totalRank: number;
+  gamesPlayed: number;
 }
 
 export interface CycleConfig {
@@ -50,6 +57,7 @@ export interface PublicRoomState {
   players: Player[];
   config: CycleConfig;
   activeMinigameState: any;
+  rankingStats: Record<string, PlayerRankingStats>;
   history: string[];
   paused: boolean;
   multiplier: number;

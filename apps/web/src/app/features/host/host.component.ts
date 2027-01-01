@@ -20,45 +20,45 @@ const MODES: { id: GameMode; label: string }[] = [
 const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string; voice: string }> = {
   roulette: {
     how: 'La ruleta elige al participante y el reto. El anfitrión confirma si se cumplió.',
-    reward: 'La penitencia aparece en la mitad de los giros. Penitencias y chistes cumplidos dan 1 punto; los premios y Pandora aplican su efecto automáticamente al resolver.',
-    loss: 'Fallar u omitir una penitencia o un chiste resta 1 punto.',
-    voice: 'La ruleta tiene cuatro categorías: Penitencia, Premio, Chiste y Caja de Pandora. El anfitrión confirma el resultado. Fallar u omitir una penitencia o un chiste resta un punto; los premios y Pandora aplican su efecto.',
+    reward: 'Al completar una penitencia, un chiste o Pandora, todos reciben +1 punto. El espacio Premio reparte +1 a todos automáticamente.',
+    loss: 'Fallar o pasar no resta puntos.',
+    voice: 'La ruleta tiene Penitencia, Premio compartido, Chiste y Caja de Pandora. Si el anfitrión confirma que el reto se cumplió, todos reciben un punto. Fallar o pasar no resta puntos.',
   },
   riddle: {
     how: 'Resuelve la adivinanza. En modo buzzer, pulsa «¡YO!» y dicta o escribe la respuesta; el juego la valida.',
-    reward: 'Las respuestas correctas dan 1 punto, salvo la puntuación de premios. En buzzer, el servidor valida la respuesta del primero.',
-    loss: 'Un buzzer incorrecto puede restar 1 punto según la configuración; si se acaba el tiempo, no hay premio.',
-    voice: 'Resuelve la adivinanza. En modo buzzer, pulsa «¡YO!» y dicta o escribe tu respuesta para que el servidor la valide. En los otros modos, responde en pantalla. Las respuestas correctas suman un punto; un buzzer incorrecto puede restar uno.',
+    reward: 'Una respuesta correcta da +1 punto compartido a todos. Los aciertos también determinan el ranking de la adivinanza.',
+    loss: 'Un buzzer incorrecto o el tiempo agotado no resta puntos.',
+    voice: 'Resuelve la adivinanza. En modo buzzer, pulsa «¡YO!» y dicta o escribe tu respuesta para que el servidor la valide. En los otros modos, responde en pantalla. Una respuesta correcta da un punto compartido a todos; fallar no resta puntos.',
   },
   potato: {
     how: 'Pasa el teléfono rápido; puedes usar el botón o los gestos habilitados. La papa acelera con cada pase.',
     reward: 'Quienes sobreviven siguen en la ronda.',
-    loss: 'Quien tenga la papa cuando explote queda eliminado de la ronda y pierde 1 punto; un escudo lo protege.',
-    voice: 'Pasa el teléfono rápido usando el botón o los gestos habilitados. La papa acelera con cada pase. Quien la tenga cuando explote queda eliminado y pierde un punto; un escudo puede protegerlo.',
+    loss: 'Quien tenga la papa cuando explote queda eliminado de la ronda; un escudo lo protege. No se restan puntos.',
+    voice: 'Pasa el teléfono rápido usando el botón o los gestos habilitados. La papa acelera con cada pase. Quien la tenga cuando explote queda eliminado, pero no pierde puntos; un escudo puede protegerlo.',
   },
   redgreen: {
     how: 'Muévete con la luz verde y quédate quieto con la roja. Si no te mueves durante tres luces verdes seguidas, quedas eliminado.',
-    reward: 'Quienes llegan al final sin ser detectados ganan 1 punto.',
-    loss: 'Moverte en rojo o quedarte inmóvil durante tres luces verdes seguidas te elimina; hay una breve ventana de gracia al cambiar a rojo.',
-    voice: 'Muévete con la luz verde y quédate quieto con la luz roja. Si no te mueves durante tres luces verdes seguidas, quedarás eliminado. Quienes llegan al final ganan un punto; hay una pequeña ventana de gracia al cambiar a rojo.',
+    reward: 'Si queda al menos una persona en pie, todos reciben +1 punto compartido.',
+    loss: 'Moverte en rojo o quedarte inmóvil durante tres luces verdes seguidas te elimina; no se restan puntos.',
+    voice: 'Muévete con la luz verde y quédate quieto con la luz roja. Si no te mueves durante tres luces verdes seguidas, quedarás eliminado. Si alguien sobrevive, todos reciben un punto; las eliminaciones no restan puntos.',
   },
   memory: {
     how: 'En tu turno, elige una carta o afirma en voz alta «soy impostor» para despistar. Cualquiera puede decirlo; la sala no sabrá si es verdad ni verá tu carta.',
-    reward: 'Una pareja correcta da 1 punto a ambos. Si aciertas quién eres, ganas 1 punto al final.',
-    loss: 'Elegir la carta impostora puede eliminarte. Si no eliges ni respondes en 40 segundos, pierdes 1 punto y pasa el turno.',
-    voice: 'En tu turno, elige una carta o afirma en voz alta: soy impostor, para despistar. Cualquiera puede decirlo y la sala no sabrá si es verdad ni verá tu carta. Una pareja correcta da un punto a ambos. Si aciertas quién eres, ganas un punto al final. Si no eliges ni respondes en cuarenta segundos, pierdes un punto y pasa el turno. Cuidado con la carta impostora.',
+    reward: 'Cada pareja correcta da +1 punto compartido a todos; los emparejamientos y supervivientes forman el ranking.',
+    loss: 'La carta impostora puede eliminarte. Omitir o fallar no resta puntos.',
+    voice: 'En tu turno, elige una carta o afirma en voz alta: soy impostor, para despistar. Cualquiera puede decirlo y la sala no sabrá si es verdad ni verá tu carta. Cada pareja correcta da un punto a todos. Fallar u omitir no resta puntos. Cuidado con la carta impostora.',
   },
   basta: {
     how: 'Todos completan nombre, animal, país o ciudad, comida y objeto con la letra al azar. Si alguien canta «¡Basta!», se cierra la ronda.',
-    reward: '10 puntos por respuesta válida única y 5 si alguien más escribió la misma respuesta. Los puntos se asignan automáticamente.',
-    loss: 'Las respuestas vacías o que no empiezan con la letra valen 0. La ronda también termina al acabarse el tiempo.',
-    voice: 'Jugaremos Basta. Escribe nombre, animal, país o ciudad, comida y objeto con la letra al azar. Cada respuesta válida y única da diez puntos; las repetidas dan cinco. Las respuestas incorrectas o vacías no suman. Cuando alguien termine puede cantar basta y cerramos la ronda.',
+    reward: 'Si hay al menos una respuesta válida, todos reciben +1 punto compartido. Las respuestas determinan el ranking de Basta.',
+    loss: 'Las respuestas vacías o con otra inicial no cuentan para el ranking; no se restan puntos.',
+    voice: 'Jugaremos Basta. Escribe nombre, animal, país o ciudad, comida y objeto con la letra al azar. Si hay una respuesta válida, todos reciben un punto compartido; la cantidad de respuestas válidas determina el ranking. Las respuestas incorrectas o vacías no restan puntos.',
   },
   clash3: {
     how: 'Elige una de las cinco cartas. En el ciclo Mono → Pirata → Robot → Ninja → Zombi → Mono, cada carta vence a las dos siguientes. Son hasta tres rondas; gana quien llegue primero a dos victorias.',
-    reward: 'Ganar una ronda suma un punto y recupera un corazón. Puedes activar Doble o nada antes de elegir: ganas o pierdes dos puntos.',
-    loss: 'Perder una ronda resta un punto y un corazón. Una carta vetada no se puede jugar. Los sabotajes dejan tres segundos para defenderte.',
-    voice: 'Chak Clash 3. Elige Mono, Pirata, Robot, Ninja o Zombi. Cada carta vence a las dos siguientes en el ciclo. Se juegan hasta tres rondas y gana quien consiga dos victorias. Puedes doblar la apuesta; si pierdes también pierdes dos puntos. Ojo con los sabotajes: tienes tres segundos para defenderte.',
+    reward: 'Cada ronda que tenga ganador suma +1 punto compartido. Las victorias internas determinan quién gana Chak-Clash.',
+    loss: 'Perder o empatar una ronda no resta puntos. Una carta vetada no se puede jugar. Los sabotajes dejan tres segundos para defenderte.',
+    voice: 'Chak-Clash 3. Elige Mono, Pirata, Robot, Ninja o Zombi. La guía de cartas está visible durante el juego; cada carta vence a dos y pierde contra dos. Son hasta tres rondas y gana quien consiga dos victorias. Cada ronda con ganador suma un punto a todos; perder no resta puntos. Ojo con los sabotajes: tienes tres segundos para defenderte.',
   },
 };
 
@@ -93,13 +93,7 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
                 <option value="grupo" [selected]="s.config.level === 'grupo'">Grupo</option>
               </select>
             </label>
-            <label>Puntuación
-              <select (change)="set('scoring', $any($event.target).value)">
-                <option value="points" [selected]="s.config.scoring === 'points'">Puntos</option>
-                <option value="prizes" [selected]="s.config.scoring === 'prizes'">Premios físicos</option>
-                <option value="hybrid" [selected]="s.config.scoring === 'hybrid'">Híbrido</option>
-              </select>
-            </label>
+            <p class="scoring-rule"><strong>Puntuación compartida:</strong> cada éxito da +1 punto a todos; los fallos dan 0.</p>
             <label>Sensibilidad giroscopio
               <select (change)="set('sensitivity', $any($event.target).value)">
                 <option value="baja" [selected]="s.config.sensitivity === 'baja'">Baja</option>
@@ -205,6 +199,9 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
               <span class="who">{{ p.name }} @if (p.shieldCount) { 🛡 }</span>
               <span class="hearts" role="img" [attr.aria-label]="'Vida: ' + p.hearts + ' de 3'">{{ heartDisplay(p.hearts) }}</span>
               <strong>{{ p.score }} pts</strong>
+              @if (s.phase === 'scoreboard' && ranking(p.id); as standing) {
+                <small class="rank-average">Puesto prom. {{ standing.average.toFixed(2) }} · {{ standing.games }} juegos</small>
+              }
               <div class="delta">
                 <button [attr.aria-label]="'Restar un punto a ' + p.name" (click)="score(p.id, -1)">−</button>
                 <button [attr.aria-label]="'Sumar un punto a ' + p.name" (click)="score(p.id, 1)">+</button>
@@ -264,6 +261,7 @@ const ROUND_GUIDES: Record<GameMode, { how: string; reward: string; loss: string
     .row{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto 84px;align-items:center;gap:8px;
       margin:0 -4px;padding:7px 4px;border-bottom:1px solid #ffffff18}
     .row.out{opacity:.48} .emoji{font-size:1.35rem;text-align:center} .who{min-width:0;overflow-wrap:anywhere;font-weight:800}
+    .rank-average{grid-column:2/-1;color:var(--cyan);font-size:.72rem}
     .hearts{color:#ff4d92;letter-spacing:.04em;white-space:nowrap}
     .row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
     .delta{display:flex;justify-content:flex-end;gap:4px}
@@ -422,7 +420,20 @@ export class HostComponent implements OnDestroy {
     const next = has ? c.cycle.filter(x => x !== mode) : [...c.cycle, mode];
     if (next.length) this.ws.send('host:config_update', { cycle: next });
   }
-  sorted(players: any[]) { return [...players].sort((a, b) => b.score - a.score); }
+  sorted(players: any[]) {
+    if (this.ws.state()?.phase === 'scoreboard') {
+      return [...players].sort((a, b) =>
+        (this.ranking(a.id)?.average ?? Infinity) - (this.ranking(b.id)?.average ?? Infinity) ||
+        b.score - a.score);
+    }
+    return [...players].sort((a, b) => b.score - a.score);
+  }
+  ranking(playerId: string) {
+    const stats = this.ws.state()?.rankingStats?.[playerId];
+    return stats?.gamesPlayed
+      ? { average: stats.totalRank / stats.gamesPlayed, games: stats.gamesPlayed }
+      : null;
+  }
   score(playerId: string, delta: number) { this.ws.send('host:override_score', { playerId, delta }); }
   heartDisplay(count: number) { return '♥'.repeat(count) + '♡'.repeat(3 - count); }
   copy() {

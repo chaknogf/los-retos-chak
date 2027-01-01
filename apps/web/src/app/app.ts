@@ -4,6 +4,7 @@ import { WsService } from './core/ws.service';
 import { AudioService } from './core/audio.service';
 import { FeedbackService } from './core/feedback.service';
 import { ChakPixelFaceComponent, type ChakMood } from './shared/components/chak-pixel-face/chak-pixel-face.component';
+import type { PublicRoomState } from './shared/types';
 
 const TAUNTS: Record<string, string> = {
   lobby: 'Entren, entren… nadie sale sin un reto.',
@@ -79,9 +80,9 @@ const TAUNTS: Record<string, string> = {
         <section class="champion-banner" role="status" aria-live="polite">
           <div class="champion-trophy" aria-hidden="true">🏆</div>
           <div class="champion-copy">
-            <h2>¡Tenemos campeón!</h2>
-            <p>{{ champion.emoji }} {{ champion.name }} llegó primero a {{ champion.score }} puntos y gana el trofeo.</p>
-            <small>La partida continúa.</small>
+            <h2>{{ champion.playerIds.length > 1 ? '¡Empate en el promedio!' : '¡Mejor promedio del ciclo!' }}</h2>
+            <p>{{ championNames(champion) }} · promedio de puesto: {{ champion.averageRank.toFixed(2) }}.</p>
+            <small>Se calcula con los minijuegos jugados; un puesto menor es mejor.</small>
           </div>
           <button class="champion-dismiss" (click)="dismissChampion(champion.playerId)">Seguir jugando</button>
         </section>
@@ -158,6 +159,12 @@ export class App implements OnDestroy {
     const winner = this.ws.state()?.winner;
     return winner && winner.playerId !== this.dismissedChampionId() ? winner : null;
   });
+  championNames(champion: NonNullable<PublicRoomState['winner']>) {
+    return champion.playerIds.map(id => {
+      const player = this.ws.player(id);
+      return player ? `${player.emoji} ${player.name}` : id;
+    }).join(' · ');
+  }
 
   /** Emoción de la cara OLED: reacción puntual > estado del servidor. */
   mood = computed<ChakMood>(() => {
@@ -209,11 +216,6 @@ export class App implements OnDestroy {
       if (!this.ws.state()?.winner && this.dismissedChampionId()) {
         this.dismissedChampionId.set(null);
       }
-    });
-
-    effect(() => {
-      const sig = this.ws.state()?.activeMinigameState?.signal;
-      if (sig && !this.ws.isHost()) this.feedback.signal(sig);
     });
 
     effect(() => {

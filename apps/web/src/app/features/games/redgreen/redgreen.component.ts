@@ -64,6 +64,8 @@ export class RedgreenComponent implements OnDestroy {
   graceLeft = signal(0);
   private timer?: ReturnType<typeof setInterval>;
   private lastGreenAt: number | null = null;
+  private greenSpeechToken = 0;
+  private greenSpeechTimer?: ReturnType<typeof setTimeout>;
   private sensorReadyRound?: number;
   private greenMoveReportedAt?: number;
 
@@ -152,24 +154,42 @@ export class RedgreenComponent implements OnDestroy {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) ||
         typeof SpeechSynthesisUtterance === 'undefined') return;
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance('Jugaremos... ¡Muévete! Luz verde.');
-    const spanishVoices = window.speechSynthesis.getVoices()
-      .filter(voice => /^es([_-]|$)/i.test(voice.lang));
-    const voice = [...spanishVoices].sort((a, b) => {
-      const rank = (name: string) =>
-        (/natural|neural|premium|enhanced/i.test(name) ? 10 : 0) +
-        (/female|feminine|woman|mujer|luc[ií]a|paulina|sabina|helena|carmen|sof[ií]a|elena|victoria|mar[ií]a/i.test(name) ? 5 : 0);
-      return rank(b.name) - rank(a.name) || Number(b.default) - Number(a.default);
-    })[0];
-    if (voice) utterance.voice = voice;
-    utterance.lang = voice?.lang ?? 'es-MX';
-    utterance.rate = 0.88;
-    utterance.pitch = 1.12;
-    utterance.volume = 1;
-    window.speechSynthesis.speak(utterance);
+    this.stopGreenLight();
+    const token = this.greenSpeechToken;
+    const speakAgain = () => {
+      const game = this.g();
+      if (token !== this.greenSpeechToken || game?.signal !== 'green' ||
+          game.done || this.ws.state()?.paused || this.audio.muted()) return;
+
+      const utterance = new SpeechSynthesisUtterance('¡Muévete! Luz verde.');
+      const spanishVoices = window.speechSynthesis.getVoices()
+        .filter(voice => /^es([_-]|$)/i.test(voice.lang));
+      const voice = [...spanishVoices].sort((a, b) => {
+        const rank = (name: string) =>
+          (/natural|neural|premium|enhanced/i.test(name) ? 10 : 0) +
+          (/female|feminine|woman|mujer|luc[ií]a|paulina|sabina|helena|carmen|sof[ií]a|elena|victoria|mar[ií]a/i.test(name) ? 5 : 0);
+        return rank(b.name) - rank(a.name) || Number(b.default) - Number(a.default);
+      })[0];
+      if (voice) utterance.voice = voice;
+      utterance.lang = voice?.lang ?? 'es-MX';
+      utterance.rate = 0.88;
+      utterance.pitch = 1.12;
+      utterance.volume = 1;
+      utterance.onend = () => {
+        const current = this.g();
+        if (token === this.greenSpeechToken && current?.signal === 'green' &&
+            !current.done && !this.ws.state()?.paused && !this.audio.muted()) {
+          this.greenSpeechTimer = setTimeout(speakAgain, 250);
+        }
+      };
+      window.speechSynthesis.speak(utterance);
+    };
+    speakAgain();
   }
   private stopGreenLight() {
+    this.greenSpeechToken++;
+    if (this.greenSpeechTimer) clearTimeout(this.greenSpeechTimer);
+    this.greenSpeechTimer = undefined;
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
   }
   async activate() {
